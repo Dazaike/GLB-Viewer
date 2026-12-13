@@ -79,6 +79,8 @@ test('EnvironmentManager owns PMREM resources and keeps uploaded HDRI local', ()
   assert.ok(viewer.includes('environmentManager.dispose()'));
   assert.ok(viewer.includes('environmentManager.loadHDRI(await file.arrayBuffer(), file.name)'));
   assert.ok(viewer.includes('environmentManager.reset()'));
+  assert.ok(viewer.includes('environmentManager.setBackgroundVisible(event.target.checked)'));
+  assert.ok(viewer.includes('environment-background-toggle'));
   assert.ok(updater.includes("'three/examples/jsm/loaders/RGBELoader.js'"));
   assert.ok(updater.includes("'src/core/EnvironmentManager.js'"));
 });
@@ -90,6 +92,7 @@ test('WebGL context recovery rebuilds the active procedural or uploaded HDRI env
   assert.ok(viewer.includes("renderLoop.stop()"));
   assert.ok(viewer.includes("onRestored() {"));
   assert.ok(viewer.includes("rebuildEnvironmentTarget()"));
+  assert.ok(viewer.includes('environmentManager.rebuild()'));
   assert.ok(updater.includes("'src/core/WebGLContextLifecycle.js'"));
 });
 
@@ -129,4 +132,14 @@ test('scene runtime replacement supports a rollback-safe pre-removal hook', () =
   assert.ok(sceneRuntimeSource.includes('beforeRemove?.(previous, nextModel)'));
   assert.ok(sceneRuntimeSource.includes('this.sceneStore.removeObject(nextModel.uuid)'));
   assert.ok(viewer.includes('onDisposeError(error, model)'));
+});
+
+test('viewer exposes bounding-box and renderer diagnostics without mutating the source model', () => {
+  assert.ok(viewer.includes('new THREE.BoxHelper(currentModel'));
+  assert.ok(viewer.includes('boundsHelper.update()'));
+  assert.ok(viewer.includes('renderer.info?.render'));
+  assert.ok(viewer.includes('renderer.info?.memory'));
+  assert.ok(viewer.includes('updateViewportDiagnostics()'));
+  assert.ok(viewer.includes('id="viewport-diagnostics"'));
+  assert.ok(viewer.includes('id="geometry-inspection"'));
 });

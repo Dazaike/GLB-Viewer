@@ -253,6 +253,7 @@
         <label class="light-control">Load HDR environment (.hdr) <input id="environment-hdri-file" type="file" accept=".hdr,image/vnd.radiance"></label>
         <p id="environment-status" class="workspace-note" aria-live="polite">Procedural studio environment</p>
         <button id="environment-reset" type="button">Use default room environment</button>
+        <label><input id="environment-background-toggle" type="checkbox" checked disabled> Show HDRI as background</label>
         <h3>Additional lights</h3>
         <div style="display:flex;gap:6px"><select id="new-light-type"><option value="point">Point</option><option value="spot">Spot</option><option value="directional">Directional</option></select><button id="add-light-btn" type="button">Add light</button></div>
         <select id="user-light-list" aria-label="Additional lights" style="width:100%;margin-top:8px;padding:7px"><option value="">No additional lights</option></select>
@@ -274,6 +275,9 @@
         <h3 style="margin-top:14px">Morph targets</h3><div id="morph-target-inspector" class="workspace-note">No morph targets detected.</div>
         <h3 style="margin-top:14px">Skeleton</h3><p id="skeleton-summary" class="workspace-note">No skinned meshes detected.</p><button id="skeleton-toggle" type="button" disabled>Show skeleton</button>
         <h3 style="margin-top:14px">UV channels</h3><p id="uv-summary" class="workspace-note">No UV attributes detected.</p>
+        <h3 style="margin-top:14px">Geometry details</h3><div id="geometry-inspection" class="workspace-note">Open a model to inspect mesh attributes.</div>
+        <button id="bounds-toggle" type="button" disabled>Show bounding box</button>
+        <h3 style="margin-top:14px">Viewport diagnostics</h3><dl id="viewport-diagnostics" class="workspace-note">Waiting for renderer measurements.</dl>
       </section>
       <section class="workspace-view" data-view="animation" hidden>
         <h3>Animation clips</h3>
@@ -531,6 +535,12 @@ window.addEventListener('beforeunload', () => environmentManager.dispose(), { on
 
 const environmentInput = document.getElementById('environment-hdri-file');
 const environmentStatus = document.getElementById('environment-status');
+const environmentBackgroundToggle = document.getElementById('environment-background-toggle');
+function syncEnvironmentUi() {
+  environmentBackgroundToggle.disabled = !environmentManager.hdriBytes;
+  environmentBackgroundToggle.checked = environmentManager.showHDRIBackground;
+}
+environmentBackgroundToggle.addEventListener('change', event => environmentManager.setBackgroundVisible(event.target.checked));
 environmentInput.addEventListener('change', async () => {
   const file = environmentInput.files?.[0];
   if (!file) return;
@@ -538,6 +548,7 @@ environmentInput.addEventListener('change', async () => {
   try {
     await environmentManager.loadHDRI(await file.arrayBuffer(), file.name);
     environmentStatus.textContent = 'Active HDRI: ' + environmentManager.environmentName;
+    syncEnvironmentUi();
   } catch (error) {
     environmentStatus.textContent = 'Could not load HDRI: ' + (error?.message || String(error));
   } finally {
@@ -548,6 +559,7 @@ document.getElementById('environment-reset').addEventListener('click', () => {
   try {
     environmentManager.reset();
     environmentStatus.textContent = 'Procedural studio environment';
+    syncEnvironmentUi();
   } catch (error) {
     environmentStatus.textContent = 'Could not restore the room environment: ' + (error?.message || String(error));
   }
@@ -1209,6 +1221,7 @@ document.getElementById('orbit-speed').addEventListener('input',event=>orbitPrev
 let mixer = null;
 let animationPlayback = null;
 let skeletonHelper = null;
+let boundsHelper = null;
 let loadRequestId = 0;
 
 function syncAnimationUi() {
@@ -1270,6 +1283,26 @@ function clearSkeletonHelper() {
   const button = document.getElementById('skeleton-toggle');
   if (button) button.textContent = 'Show skeleton';
 }
+
+function clearBoundsHelper() {
+  if (!boundsHelper) return;
+  scene.remove(boundsHelper);
+  boundsHelper.geometry?.dispose();
+  const materials = Array.isArray(boundsHelper.material) ? boundsHelper.material : [boundsHelper.material];
+  materials.filter(Boolean).forEach(material => material.dispose());
+  boundsHelper = null;
+  const button = document.getElementById('bounds-toggle');
+  if (button) button.textContent = 'Show bounding box';
+}
+
+document.getElementById('bounds-toggle').addEventListener('click', () => {
+  if (!currentModel) return;
+  if (boundsHelper) { clearBoundsHelper(); return; }
+  boundsHelper = new THREE.BoxHelper(currentModel, 0x62c6a3);
+  boundsHelper.userData.editorHelper = true;
+  scene.add(boundsHelper);
+  document.getElementById('bounds-toggle').textContent = 'Hide bounding box';
+});
 
 document.getElementById('animation-clip-select').addEventListener('change', event => {
   animationPlayback?.select(Number(event.target.value));
@@ -1341,7 +1374,7 @@ function updateInspection() {
   const panel=document.getElementById('model-inspection');
   if(!currentModel){panel.textContent='Open a model to inspect it.';return;}
   const stats=inspectModel(currentModel,THREE);
-  const {meshes,vertices,triangles,groups,materials,textures,warnings,size,skinnedMeshes,bones,morphTargets,uvSets}=stats;
+  const {meshes,vertices,triangles,groups,materials,textures,warnings,size,skinnedMeshes,bones,morphTargets,uvSets,geometryDetails,bounds}=stats;
   const rows=[
     ['File',state.fileName||'Untitled'],['File size',formatBytes(state.fileSize)],
     ['Meshes',meshes],['Triangles',Math.round(triangles).toLocaleString()],
@@ -1369,7 +1402,44 @@ function updateInspection() {
   document.getElementById('skeleton-summary').textContent = skinnedMeshes ? skinnedMeshes + ' skinned mesh(es) · ' + bones.length + ' bone(s).' : 'No skinned meshes detected.';
   document.getElementById('skeleton-toggle').disabled = !skinnedMeshes;
   document.getElementById('uv-summary').textContent = uvSets.length ? uvSets.join(' · ') : 'No UV attributes detected.';
+  const geometryPanel = document.getElementById('geometry-inspection');
+  geometryPanel.replaceChildren();
+  geometryDetails.forEach(detail => {
+    const row = document.createElement('p');
+    const flags = [
+      detail.indexed ? 'indexed' : 'non-indexed',
+      detail.hasNormals ? 'normals' : 'no normals',
+      detail.hasTangents ? 'tangents' : null,
+      detail.hasVertexColors ? 'vertex colors' : null,
+      detail.uvChannels.length ? detail.uvChannels.join('/') : 'no UVs',
+      detail.skinned ? 'skinned' : null
+    ].filter(Boolean);
+    row.textContent = (detail.name || 'Mesh') + ' · ' + detail.geometryType + ' · ' + detail.vertices.toLocaleString() + ' vertices · ' + detail.triangles.toLocaleString() + ' triangles · ' + flags.join(', ') + ' · ' + detail.groups + ' groups';
+    geometryPanel.append(row);
+  });
+  document.getElementById('bounds-toggle').disabled = !currentModel;
+  updateViewportDiagnostics();
 }
+function updateViewportDiagnostics() {
+  const panel = document.getElementById('viewport-diagnostics');
+  const render = renderer.info?.render || {};
+  const memory = renderer.info?.memory || {};
+  const snapshot = performanceMonitor.snapshot();
+  const rows = [
+    ['Average FPS', snapshot.frame.fpsFromAverageFrameTime == null ? '—' : snapshot.frame.fpsFromAverageFrameTime.toFixed(1)],
+    ['P95 frame time', snapshot.frame.p95FrameMs == null ? '—' : snapshot.frame.p95FrameMs.toFixed(2) + ' ms'],
+    ['Draw calls', Number(render.calls || 0).toLocaleString()],
+    ['Rendered triangles', Number(render.triangles || 0).toLocaleString()],
+    ['Tracked geometries', Number(memory.geometries || 0).toLocaleString()],
+    ['Tracked textures', Number(memory.textures || 0).toLocaleString()],
+    ['WebGL context', state.webglContext || 'available']
+  ];
+  panel.replaceChildren(...rows.flatMap(([key, value]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = key; dd.textContent = String(value); return [dt, dd];
+  }));
+}
+
 function markDirty(){dirtyRevision++;isDirty=true;document.title='* GLB Viewer';}
 function renameObject(object){
   const next=window.prompt('New object name:',object.name||'');
@@ -1447,6 +1517,7 @@ function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, on
 
   const previousModel = currentModel;
   clearSkeletonHelper();
+  clearBoundsHelper();
   let nextMixer = null;
   try {
     // Prepare animation state before committing the scene swap. Invalid clips
@@ -1875,6 +1946,8 @@ if (new URLSearchParams(window.location.search).has('test')) {
     get currentModel() { return currentModel; },
     get animationPlayback() { return animationPlayback; },
     get currentAnimations() { return currentAnimations; },
+    get boundsHelper() { return boundsHelper; },
+    updateViewportDiagnostics,
     selectObject,
     refreshObjectList,
     updateSelectionPanel,
@@ -2404,10 +2477,12 @@ const renderLoop = new RenderLoopLifecycle({
     }
     if (mixer) mixer.update(dt);
     if (skeletonHelper) skeletonHelper.update();
+    if (boundsHelper) boundsHelper.update();
     if (mixer && animationPlayback?.isPlaying && adaptiveQualityFrameCounter % 6 === 0) refreshAnimationTime();
     controls.update();
     orbitPreview.update(dt);
     renderer.render(scene, activeCamera);
+    if (adaptiveQualityFrameCounter === 0) updateViewportDiagnostics();
   }
 });
 

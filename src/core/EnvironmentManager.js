@@ -18,11 +18,20 @@ export class EnvironmentManager {
     this.sourceTexture = null;
     this.hdriBytes = null;
     this.environmentName = 'Room';
+    this.showHDRIBackground = true;
   }
 
   setDefaultBackground(background) {
     this.defaultBackground = background;
-    if (!this.hdriBytes) this.scene.background = background;
+    if (!this.hdriBytes || !this.showHDRIBackground) this.scene.background = background;
+  }
+
+  setBackgroundVisible(visible) {
+    this.showHDRIBackground = Boolean(visible);
+    this.scene.background = this.hdriBytes && this.showHDRIBackground
+      ? this.sourceTexture
+      : this.defaultBackground;
+    return this.showHDRIBackground;
   }
 
   rebuild() {
@@ -49,7 +58,7 @@ export class EnvironmentManager {
       this.sourceTexture = sourceTexture;
       sourceTexture = null;
       this.scene.environment = nextTarget.texture;
-      this.scene.background = this.hdriBytes ? this.sourceTexture : this.defaultBackground;
+      this.scene.background = this.hdriBytes && this.showHDRIBackground ? this.sourceTexture : this.defaultBackground;
       previousTarget?.dispose();
       if (previousSource && previousSource !== this.sourceTexture) previousSource.dispose();
       this.environmentName = this.hdriBytes ? (this.pendingName || 'Custom HDRI') : 'Room';

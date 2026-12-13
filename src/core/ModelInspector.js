@@ -8,7 +8,7 @@ export function inspectModel(root, THREE) {
   }
   let meshes = 0, vertices = 0, triangles = 0, groups = 0, skinnedMeshes = 0;
   const materials = new Set(), textures = new Set(), warnings = new Set();
-  const bones = new Map(), morphTargets = [], uvSets = new Set(), visited = new Set();
+  const bones = new Map(), morphTargets = [], uvSets = new Set(), geometryDetails = [], visited = new Set();
   root.updateWorldMatrix?.(true, true);
   const collectTextures = value => {
     if (!value || typeof value !== 'object' || visited.has(value)) return;
@@ -45,7 +45,26 @@ export function inspectModel(root, THREE) {
         }
       }
       const position = attributes.position;
-      const count = geometry?.index ? geometry.index.count : position?.count || 0;
+      const indexCount = geometry?.index?.count || 0;
+      const vertexCount = position?.count || 0;
+      const count = geometry?.index ? indexCount : vertexCount;
+      const uvChannels = Object.keys(attributes).filter(name => /^uv\d*$/.test(name)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      geometryDetails.push({
+        name: object.name || object.type || 'Mesh',
+        geometryType: geometry?.type || 'BufferGeometry',
+        vertices: vertexCount,
+        indices: indexCount,
+        triangles: Math.floor(count / 3),
+        indexed: Boolean(geometry?.index),
+        hasNormals: Boolean(attributes.normal),
+        hasTangents: Boolean(attributes.tangent),
+        hasVertexColors: Boolean(attributes.color),
+        uvChannels,
+        groups: geometry?.groups?.length || 0,
+        morphTargets: Math.max(0, ...Object.values(geometry?.morphAttributes || {}).map(items => items?.length || 0)),
+        skinned: Boolean(object.isSkinnedMesh),
+        drawRange: geometry?.drawRange?.count ?? Infinity
+      });
       if (!position) warnings.add('A mesh has no position attribute.');
       else {
         vertices += position.count;
@@ -70,6 +89,8 @@ export function inspectModel(root, THREE) {
     materials: materials.size, textures: textures.size,
     skinnedMeshes, bones: [...bones.values()], morphTargets,
     uvSets: [...uvSets].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    geometryDetails,
+    bounds: { min: bounds.min?.toArray?.() || null, max: bounds.max?.toArray?.() || null },
     warnings: [...warnings], size,
   };
 }

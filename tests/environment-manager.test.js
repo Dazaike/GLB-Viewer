@@ -120,3 +120,20 @@ test('background preference changes made during HDRI mode are restored after res
   manager.reset();
   assert.equal(scene.background, lightBackground);
 });
+
+test('HDRI background visibility is independent from environment lighting', () => {
+  const { manager, scene, defaultBackground } = createHarness();
+  manager.rebuild();
+  manager.loadHDRI(new Uint8Array([1, 2]), 'studio.hdr');
+  const hdrSource = manager.sourceTexture;
+  manager.setBackgroundVisible(false);
+  assert.equal(scene.background, defaultBackground);
+  assert.equal(scene.environment.kind, 'hdr');
+  const lightBackground = { color: 'light' };
+  manager.setDefaultBackground(lightBackground);
+  assert.equal(scene.background, lightBackground);
+  manager.setBackgroundVisible(true);
+  assert.equal(scene.background, hdrSource);
+  manager.setBackgroundVisible(false);
+  assert.equal(scene.background, lightBackground);
+});
