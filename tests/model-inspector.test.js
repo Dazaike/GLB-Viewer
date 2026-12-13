@@ -33,6 +33,10 @@ test('inspectModel counts indexed and non-indexed mesh geometry and unique resou
   assert.equal(result.groups,1);
   assert.equal(result.materials,1);
   assert.equal(result.textures,1);
+  assert.equal(result.skinnedMeshes,0);
+  assert.deepEqual(result.bones,[]);
+  assert.deepEqual(result.morphTargets,[]);
+  assert.deepEqual(result.uvSets,[]);
   assert.deepEqual(result.size.toArray(),[4,2,1]);
   assert.deepEqual(result.warnings,[]);
 });
@@ -40,13 +44,19 @@ test('inspectModel counts indexed and non-indexed mesh geometry and unique resou
 test('inspectModel reports geometry and export-review warnings without mutating model',()=>{
   const malformed={isMesh:true,geometry:{attributes:{position:{count:4}},index:{count:4},morphAttributes:{position:[{}]}},material:null,isSkinnedMesh:true};
   const line={isLine:true};
-  const root=makeModel([malformed,line]);
+  const bone={uuid:'bone-1',name:'Root'};
+  const skinned={isMesh:true,isSkinnedMesh:true,skeleton:{bones:[bone]},geometry:{attributes:{position:{count:3},uv:{count:3},uv1:{count:3}},morphAttributes:{position:[{},{}]}},morphTargetDictionary:{Smile:0,Blink:1},morphTargetInfluences:[0.25,0.75],material:null};
+  const root=makeModel([malformed,line,skinned]);
   const result=inspectModel(root,THREE);
-  assert.equal(result.triangles,1);
+  assert.equal(result.triangles,2);
   assert.ok(result.warnings.some(value=>value.includes('complete set of triangles')));
   assert.ok(result.warnings.some(value=>value.includes('Morph targets')));
   assert.ok(result.warnings.some(value=>value.includes('Skinned mesh')));
   assert.ok(result.warnings.some(value=>value.includes('Line or point')));
+  assert.equal(result.skinnedMeshes,2);
+  assert.deepEqual(result.bones,['Root']);
+  assert.deepEqual(result.morphTargets.map(target=>target.name),['Target 1','Smile','Blink']);
+  assert.deepEqual(result.uvSets,['uv','uv1']);
   assert.equal(malformed.geometry.index.count,4);
 });
 
