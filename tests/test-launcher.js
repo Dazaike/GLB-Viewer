@@ -154,6 +154,7 @@ function rawGet(port, requestTarget) {
         '/src/core/ResourceDisposer.js',
         '/src/core/PerformanceMonitor.js',
         '/src/core/RenderLoopLifecycle.js',
+        '/src/core/WebGLContextLifecycle.js',
         '/src/core/AdaptiveRendererController.js',
         '/src/editor/EditorStateStore.js',
         '/src/editor/ToolRegistry.js',
