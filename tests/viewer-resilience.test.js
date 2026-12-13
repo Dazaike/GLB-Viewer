@@ -72,12 +72,23 @@ test('installer registers a quoted Open With command for GLB files', () => {
 
 test('procedural RoomEnvironment is converted to a PMREM texture and released on unload', () => {
   assert.ok(viewer.includes('new THREE.PMREMGenerator(renderer)'));
-  assert.ok(viewer.includes('environmentPmremGenerator.fromScene(roomEnvironment)'));
-  assert.ok(viewer.includes('scene.environment = environmentRenderTarget.texture'));
-  assert.ok(viewer.includes('roomEnvironment.dispose()'));
-  assert.ok(viewer.includes('environmentPmremGenerator.dispose()'));
-  assert.ok(viewer.includes('environmentRenderTarget.dispose()'));
+  assert.ok(viewer.includes('pmremGenerator.fromScene(proceduralEnvironment)'));
+  assert.ok(viewer.includes('scene.environment = nextTarget.texture'));
+  assert.ok(viewer.includes('proceduralEnvironment.dispose()'));
+  assert.ok(viewer.includes('pmremGenerator.dispose()'));
+  assert.ok(viewer.includes('environmentRenderTarget?.dispose()'));
+  assert.ok(viewer.includes('previousTarget?.dispose()'));
   assert.ok(!viewer.includes('scene.environment = new RoomEnvironment()'));
+});
+
+test('WebGL context recovery pauses rendering and rebuilds viewer-owned PMREM resources', () => {
+  assert.ok(viewer.includes("import { WebGLContextLifecycle } from './src/core/WebGLContextLifecycle.js'"));
+  assert.ok(viewer.includes("new WebGLContextLifecycle({"));
+  assert.ok(viewer.includes("onLost() {"));
+  assert.ok(viewer.includes("renderLoop.stop()"));
+  assert.ok(viewer.includes("onRestored() {"));
+  assert.ok(viewer.includes("rebuildEnvironmentTarget()"));
+  assert.ok(updater.includes("'src/core/WebGLContextLifecycle.js'"));
 });
 
 test('local glTF loading resolves selected sibling resources and rejects missing or remote assets', () => {
