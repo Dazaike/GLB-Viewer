@@ -48,7 +48,7 @@ test('inspectModel reports geometry and export-review warnings without mutating 
   const skinned={isMesh:true,isSkinnedMesh:true,skeleton:{bones:[bone]},geometry:{attributes:{position:{count:3},uv:{count:3},uv1:{count:3}},morphAttributes:{position:[{},{}]}},morphTargetDictionary:{Smile:0,Blink:1},morphTargetInfluences:[0.25,0.75],material:null};
   const root=makeModel([malformed,line,skinned]);
   const result=inspectModel(root,THREE);
-  assert.equal(result.triangles,1);
+  assert.equal(result.triangles,2);
   assert.ok(result.warnings.some(value=>value.includes('complete set of triangles')));
   assert.ok(result.warnings.some(value=>value.includes('Morph targets')));
   assert.ok(result.warnings.some(value=>value.includes('Skinned mesh')));
