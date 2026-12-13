@@ -210,6 +210,7 @@
       <button type="button" data-workspace="objects" data-tooltip="Objects / Outliner" aria-label="Objects / Outliner" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">◇</span></button>
       <button type="button" data-workspace="transform" data-tooltip="Transform" aria-label="Transform" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">↔</span></button>
       <button type="button" data-workspace="lighting" data-tooltip="Lighting" aria-label="Lighting" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">☼</span></button><button type="button" data-workspace="materials" data-tooltip="Materials" aria-label="Materials" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">◉</span></button><button type="button" data-workspace="inspect" data-tooltip="Inspect" aria-label="Inspect" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">▥</span></button>
+      <button type="button" data-workspace="animation" data-tooltip="Animation" aria-label="Animation" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">▶</span></button>
       <button type="button" data-workspace="plugins" data-tooltip="Plugins" aria-label="Plugins" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">⌘</span></button>
       <button type="button" data-workspace="extensions" data-tooltip="Extensions" aria-label="Extensions" aria-controls="workspace-main" aria-pressed="false"><span class="workspace-icon" aria-hidden="true">▦</span></button>
     </nav>
@@ -262,7 +263,22 @@
           <div class="material-texture-row"><label class="light-control">Roughness <input id="material-roughness-texture" type="file" accept="image/*" disabled></label><button id="clear-material-roughness-texture" type="button" disabled>Clear</button></div>
           <div class="material-texture-row"><label class="light-control">Normal <input id="material-normal-texture" type="file" accept="image/*" disabled></label><button id="clear-material-normal-texture" type="button" disabled>Clear</button></div>
           <div class="material-texture-row"><label class="light-control">Ambient occlusion <input id="material-ao-texture" type="file" accept="image/*" disabled></label><button id="clear-material-ao-texture" type="button" disabled>Clear</button></div>
-          <div class="material-texture-row"><label class="light-control">Emissive <input id="material-emissive-texture" type="file" accept="image/*" disabled></label><button id="clear-material-emissive-texture" type="button" disabled>Clear</button></div></section><section class="workspace-view" data-view="inspect" hidden><h3>Model inspection</h3><dl id="model-inspection">Open a model to inspect it.</dl></section>
+          <div class="material-texture-row"><label class="light-control">Emissive <input id="material-emissive-texture" type="file" accept="image/*" disabled></label><button id="clear-material-emissive-texture" type="button" disabled>Clear</button></div></section><section class="workspace-view" data-view="inspect" hidden>
+        <h3>Model inspection</h3>
+        <dl id="model-inspection">Open a model to inspect it.</dl>
+        <h3 style="margin-top:14px">Morph targets</h3><div id="morph-target-inspector" class="workspace-note">No morph targets detected.</div>
+        <h3 style="margin-top:14px">Skeleton</h3><p id="skeleton-summary" class="workspace-note">No skinned meshes detected.</p><button id="skeleton-toggle" type="button" disabled>Show skeleton</button>
+        <h3 style="margin-top:14px">UV channels</h3><p id="uv-summary" class="workspace-note">No UV attributes detected.</p>
+      </section>
+      <section class="workspace-view" data-view="animation" hidden>
+        <h3>Animation clips</h3>
+        <p id="animation-empty" class="workspace-note">Open a model containing animation clips to use these controls.</p>
+        <label class="light-control">Clip <select id="animation-clip-select" disabled><option value="">No animation clips</option></select></label>
+        <div style="display:flex;gap:6px;margin:10px 0"><button id="animation-play" type="button" disabled>Play</button><button id="animation-stop" type="button" disabled>Stop</button><label style="display:flex;align-items:center;gap:5px">Loop <select id="animation-loop" disabled><option value="repeat">Repeat</option><option value="once">Once</option></select></label></div>
+        <label class="light-control"><span class="range-line"><span>Playback speed</span><output id="animation-speed-value">1.00×</output></span><input id="animation-speed" type="range" min="0.1" max="2" step="0.05" value="1" disabled></label>
+        <label class="light-control"><span class="range-line"><span>Timeline</span><output id="animation-time">0.00 / 0.00 s</output></span><input id="animation-timeline" type="range" min="0" max="0" step="0.01" value="0" disabled></label>
+        <p class="workspace-note">Select one clip at a time. Scrubbing pauses playback; export retains the source animation clips.</p>
+      </section>
       <section class="workspace-view" data-view="plugins" hidden><h3>Plugins</h3><div class="workspace-placeholder">Plugin management will appear here when the plugin API is available.</div></section>
       <section class="workspace-view" data-view="extensions" hidden><h3>Extensions</h3><div class="workspace-placeholder">Extension management will appear here when extension loading is implemented.</div></section>
     </div>
@@ -319,6 +335,7 @@ import { NativeRelayHardwareProvider, BrowserCapabilityProvider } from './src/co
 import { evaluateAdaptiveQuality } from './src/core/AdaptiveQualityPolicy.js';
 import { AdaptiveRendererController } from './src/core/AdaptiveRendererController.js';
 import { inspectModel } from './src/core/ModelInspector.js';
+import { AnimationPlayback } from './src/core/AnimationPlayback.js';
 import { SceneStore } from './src/core/SceneStore.js';
 import { CommandHistory } from './src/core/CommandHistory.js';
 import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
@@ -599,8 +616,9 @@ const editorTools = [
   { id: 'lighting', label: 'Lighting', icon: 'sunny-outline', order: 4 },
   { id: 'materials', label: 'Materials', icon: 'color-palette-outline', order: 5 },
   { id: 'inspect', label: 'Inspect', icon: 'analytics-outline', order: 6 },
-  { id: 'plugins', label: 'Plugins', icon: 'puzzle-outline', order: 5 },
-  { id: 'extensions', label: 'Extensions', icon: 'grid-outline', order: 6 },
+  { id: 'animation', label: 'Animation', icon: 'play-outline', order: 7 },
+  { id: 'plugins', label: 'Plugins', icon: 'puzzle-outline', order: 8 },
+  { id: 'extensions', label: 'Extensions', icon: 'grid-outline', order: 9 },
 ];
 editorTools.forEach((tool) => toolRegistry.register(tool));
 
@@ -1172,17 +1190,112 @@ document.getElementById('orbit-stop').addEventListener('click',stopOrbitPreview)
 document.getElementById('orbit-speed').addEventListener('input',event=>orbitPreview.setSpeed(Number(event.target.value)));
 
 let mixer = null;
+let animationPlayback = null;
+let skeletonHelper = null;
 let loadRequestId = 0;
+
+function syncAnimationUi() {
+  const controller = animationPlayback;
+  const hasClips = Boolean(controller && currentAnimations.length);
+  const select = document.getElementById('animation-clip-select');
+  const play = document.getElementById('animation-play');
+  const stop = document.getElementById('animation-stop');
+  const loop = document.getElementById('animation-loop');
+  const speed = document.getElementById('animation-speed');
+  const timeline = document.getElementById('animation-timeline');
+  const empty = document.getElementById('animation-empty');
+  [select, play, stop, loop, speed, timeline].forEach(element => { element.disabled = !hasClips; });
+  empty.hidden = hasClips;
+  play.textContent = controller?.isPlaying ? 'Pause' : 'Play';
+  if (!hasClips) {
+    select.replaceChildren(new Option('No animation clips', ''));
+    timeline.max = '0'; timeline.value = '0';
+    document.getElementById('animation-time').textContent = '0.00 / 0.00 s';
+    return;
+  }
+  select.value = String(controller.selectedIndex);
+  loop.value = controller.loop;
+  speed.value = String(controller.speed);
+  document.getElementById('animation-speed-value').textContent = controller.speed.toFixed(2) + '×';
+  timeline.max = String(Math.max(controller.duration, 0.01));
+  timeline.value = String(controller.time);
+  document.getElementById('animation-time').textContent = controller.time.toFixed(2) + ' / ' + controller.duration.toFixed(2) + ' s';
+}
+
+function refreshAnimationTime() {
+  if (!animationPlayback) return;
+  const timeline = document.getElementById('animation-timeline');
+  if (document.activeElement !== timeline) timeline.value = String(animationPlayback.time);
+  document.getElementById('animation-time').textContent = animationPlayback.time.toFixed(2) + ' / ' + animationPlayback.duration.toFixed(2) + ' s';
+  document.getElementById('animation-play').textContent = animationPlayback.isPlaying ? 'Pause' : 'Play';
+}
+
+function refreshAnimationClips() {
+  const select = document.getElementById('animation-clip-select');
+  select.replaceChildren();
+  currentAnimations.forEach((clip, index) => {
+    const option = document.createElement('option');
+    option.value = String(index);
+    option.textContent = clip.name || 'Animation ' + (index + 1);
+    select.append(option);
+  });
+  if (!currentAnimations.length) select.append(new Option('No animation clips', ''));
+  syncAnimationUi();
+}
+
+function clearSkeletonHelper() {
+  if (!skeletonHelper) return;
+  scene.remove(skeletonHelper);
+  skeletonHelper.geometry?.dispose();
+  const materials = Array.isArray(skeletonHelper.material) ? skeletonHelper.material : [skeletonHelper.material];
+  materials.filter(Boolean).forEach(material => material.dispose());
+  skeletonHelper = null;
+  const button = document.getElementById('skeleton-toggle');
+  if (button) button.textContent = 'Show skeleton';
+}
+
+document.getElementById('animation-clip-select').addEventListener('change', event => {
+  animationPlayback?.select(Number(event.target.value));
+  syncAnimationUi();
+});
+document.getElementById('animation-play').addEventListener('click', () => {
+  if (!animationPlayback) return;
+  if (animationPlayback.isPlaying) animationPlayback.pause(); else animationPlayback.play();
+  syncAnimationUi();
+});
+document.getElementById('animation-stop').addEventListener('click', () => { animationPlayback?.stop(); syncAnimationUi(); });
+document.getElementById('animation-loop').addEventListener('change', event => { animationPlayback?.setLoop(event.target.value); syncAnimationUi(); });
+document.getElementById('animation-speed').addEventListener('input', event => {
+  animationPlayback?.setSpeed(Number(event.target.value));
+  document.getElementById('animation-speed-value').textContent = Number(event.target.value).toFixed(2) + '×';
+});
+document.getElementById('animation-timeline').addEventListener('input', event => {
+  animationPlayback?.seek(Number(event.target.value));
+  syncAnimationUi();
+});
+document.getElementById('skeleton-toggle').addEventListener('click', () => {
+  if (!currentModel) return;
+  if (skeletonHelper) { clearSkeletonHelper(); return; }
+  skeletonHelper = new THREE.SkeletonHelper(currentModel);
+  skeletonHelper.userData.editorHelper = true;
+  scene.add(skeletonHelper);
+  document.getElementById('skeleton-toggle').textContent = 'Hide skeleton';
+});
 
 function releaseObjectUrl(url) {
   if (typeof url === 'string' && url.startsWith('blob:')) URL.revokeObjectURL(url);
 }
 
 function clearCurrentAnimation() {
-  if (!mixer || !currentModel) return;
-  mixer.stopAllAction();
-  mixer.uncacheRoot(currentModel);
+  animationPlayback?.dispose();
+  animationPlayback = null;
+  if (mixer) {
+    mixer.stopAllAction();
+    if (currentModel) mixer.uncacheRoot(currentModel);
+  }
   mixer = null;
+  currentAnimations = [];
+  syncAnimationUi();
 }
 
 function countStats(object) {
@@ -1211,16 +1324,34 @@ function updateInspection() {
   const panel=document.getElementById('model-inspection');
   if(!currentModel){panel.textContent='Open a model to inspect it.';return;}
   const stats=inspectModel(currentModel,THREE);
-  const {meshes,vertices,triangles,groups,materials,textures,warnings,size}=stats;
+  const {meshes,vertices,triangles,groups,materials,textures,warnings,size,skinnedMeshes,bones,morphTargets,uvSets}=stats;
   const rows=[
     ['File',state.fileName||'Untitled'],['File size',formatBytes(state.fileSize)],
     ['Meshes',meshes],['Triangles',Math.round(triangles).toLocaleString()],
     ['Vertices',vertices.toLocaleString()],['Groups',groups],
     ['Materials',materials],['Textures',textures],
     ['Dimensions',size.toArray().map(v=>Number.isFinite(v)?v.toFixed(3):'—').join(' × ')],
+    ['Skinned meshes',skinnedMeshes],['Skeleton bones',bones.length],
+    ['Morph targets',morphTargets.length],['UV channels',uvSets.join(', ')||'None'],
     ['Inspection notes',warnings.length?warnings.join(' '):'No basic geometry warnings detected.']
   ];
   panel.replaceChildren(...rows.flatMap(([k,v])=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=String(v);return[dt,dd];}));
+  const morphPanel = document.getElementById('morph-target-inspector');
+  morphPanel.replaceChildren();
+  if (!morphTargets.length) morphPanel.textContent = 'No morph targets detected.';
+  else morphTargets.forEach(target => {
+    const row = document.createElement('label'); row.className = 'light-control';
+    const heading = document.createElement('span'); heading.className = 'range-line';
+    const name = document.createElement('span'); name.textContent = (target.meshName || 'Mesh') + ' · ' + target.name;
+    const output = document.createElement('output'); output.textContent = Number(target.influence).toFixed(2);
+    heading.append(name, output);
+    const input = document.createElement('input'); input.type = 'range'; input.min = '-1'; input.max = '1'; input.step = '0.01'; input.value = String(target.influence);
+    input.addEventListener('input', () => { target.mesh.morphTargetInfluences[target.index] = Number(input.value); output.textContent = Number(input.value).toFixed(2); markDirty(); });
+    row.append(heading, input); morphPanel.append(row);
+  });
+  document.getElementById('skeleton-summary').textContent = skinnedMeshes ? skinnedMeshes + ' skinned mesh(es) · ' + bones.length + ' bone(s).' : 'No skinned meshes detected.';
+  document.getElementById('skeleton-toggle').disabled = !skinnedMeshes;
+  document.getElementById('uv-summary').textContent = uvSets.length ? uvSets.join(' · ') : 'No UV attributes detected.';
 }
 function markDirty(){dirtyRevision++;isDirty=true;document.title='* GLB Viewer';}
 function renameObject(object){
@@ -1298,12 +1429,12 @@ function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, on
   }
 
   const previousModel = currentModel;
+  clearSkeletonHelper();
   let nextMixer = null;
   try {
     // Prepare animation state before committing the scene swap. Invalid clips
     // must not leave the currently visible model half-replaced.
     nextMixer = new THREE.AnimationMixer(nextModel);
-    (gltf.animations || []).forEach((clip) => nextMixer.clipAction(clip).play());
 
     sceneRuntime.replaceModel(nextModel, {
       beforeRemove(previous) {
@@ -1344,6 +1475,8 @@ function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, on
   document.getElementById('validation-download').disabled = true;
   currentAnimations = gltf.animations || [];
   mixer = nextMixer;
+  animationPlayback = currentAnimations.length ? new AnimationPlayback({ mixer, clips: currentAnimations }) : null;
+  refreshAnimationClips();
   commandPalette.refresh();
   isDirty = false; dirtyRevision = 0; document.title='GLB Viewer'; selectedIds.clear(); lockedObjectIds.clear();
   modelHomePosition=currentModel.position.clone();
@@ -1723,6 +1856,8 @@ if (new URLSearchParams(window.location.search).has('test')) {
     get commandHistory() { return commandHistory; },
     get multiObjectTransform() { return multiObjectTransform; },
     get currentModel() { return currentModel; },
+    get animationPlayback() { return animationPlayback; },
+    get currentAnimations() { return currentAnimations; },
     selectObject,
     refreshObjectList,
     updateSelectionPanel,
@@ -2251,6 +2386,8 @@ const renderLoop = new RenderLoopLifecycle({
       refreshAdaptiveQuality();
     }
     if (mixer) mixer.update(dt);
+    if (skeletonHelper) skeletonHelper.update();
+    if (mixer && animationPlayback?.isPlaying && adaptiveQualityFrameCounter % 6 === 0) refreshAnimationTime();
     controls.update();
     orbitPreview.update(dt);
     renderer.render(scene, activeCamera);

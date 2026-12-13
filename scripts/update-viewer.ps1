@@ -128,6 +128,7 @@ try {
     'src/core/CommandHistory.js',
     'src/core/SceneCommands.js',
     'src/core/ModelInspector.js',
+    'src/core/AnimationPlayback.js',
     'src/core/GltfValidation.js'
   )
 
