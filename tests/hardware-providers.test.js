@@ -9,9 +9,14 @@ function hardwareProfile(contractId = 'nativerelay.hardware-profile') {
       contract_id: contractId,
       contract_version: '1.0.0',
       schema_version: 1,
-      provider: 'NativeRelay'
+      provider: 'NativeRelay',
+      collected_at: '2026-12-13T00:00:00+00:00',
+      collector: 'native',
+      platform: 'windows'
     },
-    cpu: { brand: 'Example CPU', logical_count: 8 },
+    os: { name: 'Windows', version: '11', architecture: 'x86_64', availability: 'available' },
+    schema_version: 1,
+    cpu: { vendor: 'intel', brand: 'Example CPU', logical_count: 8, availability: 'available' },
     memory: { total_bytes: 16 * 1024 ** 3, available_bytes: null, availability: 'available' },
     gpus: []
   };
@@ -157,6 +162,8 @@ test('accepts additive compatible NativeRelay 1.x contract revisions', () => {
 test('accepts the pre-readiness legacy contract when its original schema omits availability metadata', () => {
   const legacy = hardwareProfile('glb-viewer.hardware-profile');
   delete legacy.metadata.schema_version;
+  delete legacy.schema_version;
+  delete legacy.os;
   delete legacy.cpu.availability;
   delete legacy.memory.availability;
   assert.equal(isHardwareProfile(legacy), true);
@@ -167,4 +174,22 @@ test('accepts the pre-readiness legacy contract when its original schema omits a
   });
   assert.equal(result.level, 'balanced');
   assert.equal(result.signals.nativeRelay, 'available');
+});
+
+test('rejects truncated canonical profiles that do not satisfy NativeRelay v1 required fields', () => {
+  const missingOs = hardwareProfile();
+  delete missingOs.os;
+  assert.equal(isHardwareProfile(missingOs), false);
+
+  const missingRootSchema = hardwareProfile();
+  delete missingRootSchema.schema_version;
+  assert.equal(isHardwareProfile(missingRootSchema), false);
+
+  const wrongProvider = hardwareProfile();
+  wrongProvider.metadata.provider = 'Other';
+  assert.equal(isHardwareProfile(wrongProvider), false);
+
+  const missingCpuIdentity = hardwareProfile();
+  delete missingCpuIdentity.cpu.vendor;
+  assert.equal(isHardwareProfile(missingCpuIdentity), false);
 });

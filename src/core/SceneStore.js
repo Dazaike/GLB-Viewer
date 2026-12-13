@@ -77,7 +77,18 @@ export class SceneStore {
   emit(eventName, detail = {}) {
     const listeners = this.listeners.get(eventName);
     if (!listeners) return;
-    for (const listener of [...listeners]) listener({ type: eventName, ...detail });
+    const event = { type: eventName, ...detail };
+    // Observer failures must not turn an already-committed scene mutation into
+    // an apparent failure for the caller or interrupt later observers.
+    for (const listener of [...listeners]) {
+      try {
+        listener(event);
+      } catch (error) {
+        if (typeof console !== 'undefined' && typeof console.error === 'function') {
+          console.error(`[SceneStore] Listener failed for "${eventName}":`, error);
+        }
+      }
+    }
   }
 
   getChildIndex(object) {

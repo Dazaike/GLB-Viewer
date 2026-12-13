@@ -8,6 +8,7 @@ const updater = await readFile(new URL('../scripts/update-viewer.ps1', import.me
 const shell = await readFile(new URL('../src/editor/ViewerShell.js', import.meta.url), 'utf8');
 const launcher = await readFile(new URL('../launcher.rs', import.meta.url), 'utf8');
 const installer = await readFile(new URL('../installer/GLB-Viewer.iss', import.meta.url), 'utf8');
+const sceneRuntimeSource = await readFile(new URL('../src/editor/SceneRuntime.js', import.meta.url), 'utf8');
 
 test('every local Three.js addon statically imported by the viewer is bundled', () => {
   const imports = [...viewer.matchAll(/from\s+['"]three\/addons\/([^'"]+)['"]/g)].map(match => match[1]);
@@ -67,4 +68,64 @@ test('installer registers a quoted Open With command for GLB files', () => {
   assert.match(installer, /Subkey: "\.glb\\OpenWithProgids"/);
   assert.match(installer, /Subkey: "GLBViewer\\shell\\open\\command"/);
   assert.match(installer, /ValueData: """\{app\}\\launcher\.exe"" ""%1"""/);
+});
+
+
+test('procedural RoomEnvironment is converted to a PMREM texture and released on unload', () => {
+  assert.ok(viewer.includes('new THREE.PMREMGenerator(renderer)'));
+  assert.ok(viewer.includes('pmremGenerator.fromScene(proceduralEnvironment)'));
+  assert.ok(viewer.includes('scene.environment = nextTarget.texture'));
+  assert.ok(viewer.includes('proceduralEnvironment.dispose()'));
+  assert.ok(viewer.includes('pmremGenerator.dispose()'));
+  assert.ok(viewer.includes('environmentRenderTarget?.dispose()'));
+  assert.ok(viewer.includes('previousTarget?.dispose()'));
+  assert.ok(!viewer.includes('scene.environment = new RoomEnvironment()'));
+});
+
+test('WebGL context recovery pauses rendering and rebuilds viewer-owned PMREM resources', () => {
+  assert.ok(viewer.includes("import { WebGLContextLifecycle } from './src/core/WebGLContextLifecycle.js'"));
+  assert.ok(viewer.includes("new WebGLContextLifecycle({"));
+  assert.ok(viewer.includes("onLost() {"));
+  assert.ok(viewer.includes("renderLoop.stop()"));
+  assert.ok(viewer.includes("onRestored() {"));
+  assert.ok(viewer.includes("rebuildEnvironmentTarget()"));
+  assert.ok(updater.includes("'src/core/WebGLContextLifecycle.js'"));
+});
+
+test('local glTF loading resolves selected sibling resources and rejects missing or remote assets', () => {
+  assert.ok(viewer.includes('multiple>'));
+  assert.ok(viewer.includes('loadModelFromFiles(files)'));
+  assert.ok(viewer.includes('new THREE.LoadingManager()'));
+  assert.ok(viewer.includes('manager.setURLModifier'));
+  assert.ok(viewer.includes('loader.parse(json, baseUrl'));
+  assert.ok(viewer.includes('Missing referenced asset:'));
+  assert.ok(viewer.includes('External network asset references are blocked'));
+  assert.ok(viewer.includes('objectUrls.forEach((url) => URL.revokeObjectURL(url))'));
+});
+
+test('multi-file glTF is not incorrectly saved as a standalone model blob', () => {
+  const multiFileLoader = viewer.slice(viewer.indexOf('function loadModelFromFiles'), viewer.indexOf('function loadModelFromFile'));
+  assert.doesNotMatch(multiFileLoader, /scheduleSave\(/);
+});
+
+test('stale model requests are checked before the last-model autosave is scheduled', () => {
+  const applyLoader = viewer.slice(viewer.indexOf('function applyLoadedModel'), viewer.indexOf('function failModelLoad'));
+  assert.ok(applyLoader.indexOf('requestId !== loadRequestId') < applyLoader.indexOf('scheduleSave('));
+});
+
+test('model installation commits before autosave and rolls back rejected candidates', () => {
+  const install = viewer.slice(viewer.indexOf('function applyLoadedModel'), viewer.indexOf('function failModelLoad'));
+  assert.ok(install.indexOf('sceneRuntime.replaceModel(nextModel') >= 0);
+  assert.ok(install.indexOf('sceneRuntime.replaceModel(nextModel') < install.indexOf('scheduleSave(savedUrl, savedBlob, fileSize)'));
+  assert.ok(install.includes('new THREE.AnimationMixer(nextModel)'));
+  assert.ok(install.includes('disposeObjectResources(nextModel)'));
+  assert.ok(install.includes('failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, onCleanup)'));
+  assert.ok(install.includes('status: \'stale\''));
+});
+
+test('scene runtime replacement supports a rollback-safe pre-removal hook', () => {
+  assert.ok(viewer.includes('beforeRemove(previous)'));
+  assert.ok(sceneRuntimeSource.includes('beforeRemove?.(previous, nextModel)'));
+  assert.ok(sceneRuntimeSource.includes('this.sceneStore.removeObject(nextModel.uuid)'));
+  assert.ok(viewer.includes('onDisposeError(error, model)'));
 });

@@ -175,3 +175,22 @@ test('ResourceDisposer safely ignores a missing or non-traversable root', () => 
   assert.doesNotThrow(() => disposeObjectResources(null));
   assert.doesNotThrow(() => disposeObjectResources({}));
 });
+
+test('SceneStore observer failures do not interrupt committed mutations or later observers', () => {
+  const root = new FakeObject('root');
+  const store = new SceneStore(root);
+  const mesh = new FakeObject('mesh');
+  let laterObserverCalled = false;
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    store.on('scene:changed', () => { throw new Error('observer failed'); });
+    store.on('scene:changed', () => { laterObserverCalled = true; });
+    assert.doesNotThrow(() => store.addObject(mesh));
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(store.getObject('mesh'), mesh);
+  assert.equal(mesh.parent, root);
+  assert.equal(laterObserverCalled, true);
+});

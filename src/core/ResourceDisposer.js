@@ -1,9 +1,10 @@
 /**
  * Dispose GPU-backed resources owned by a loaded Object3D tree.
  *
- * GLTF scenes may share geometry, materials, or textures between meshes.
- * Sets ensure each resource is disposed at most once per call. This function
- * intentionally does not dispose scene.environment or renderer-owned assets.
+ * GLTF scenes may share geometry, materials, textures and decoded ImageBitmaps
+ * between meshes. Sets ensure each resource is released at most once per call.
+ * This function intentionally does not dispose scene.environment or
+ * renderer-owned assets.
  */
 export function disposeObjectResources(root) {
   if (!root || typeof root.traverse !== 'function') return;
@@ -11,7 +12,7 @@ export function disposeObjectResources(root) {
   const geometries = new Set();
   const materials = new Set();
   const textures = new Set();
-  const skeletons = new Set();
+  const imageBitmaps = new Set();
   const visited = new Set();
 
   const collectTextures = (value) => {
@@ -20,6 +21,11 @@ export function disposeObjectResources(root) {
 
     if (value.isTexture) {
       textures.add(value);
+      const image = value.image ?? value.source?.data;
+      const images = Array.isArray(image) ? image : [image];
+      for (const item of images) {
+        if (item && typeof item.close === 'function') imageBitmaps.add(item);
+      }
       return;
     }
 
@@ -46,13 +52,20 @@ export function disposeObjectResources(root) {
       }
     }
 
-    if (object.skeleton && !skeletons.has(object.skeleton)) {
-      skeletons.add(object.skeleton);
-      if (object.skeleton.boneTexture) textures.add(object.skeleton.boneTexture);
+    if (object.skeleton?.boneTexture) {
+      collectTextures(object.skeleton.boneTexture);
     }
   });
 
-  for (const geometry of geometries) geometry.dispose();
-  for (const texture of textures) texture.dispose();
-  for (const material of materials) material.dispose();
+  let firstError = null;
+  const attempt = (release) => {
+    try { release(); } catch (error) { firstError ||= error; }
+  };
+  for (const geometry of geometries) attempt(() => geometry.dispose());
+  for (const texture of textures) attempt(() => texture.dispose());
+  for (const material of materials) attempt(() => material.dispose());
+  // Texture.dispose() releases the WebGL allocation, but ImageBitmap.close()
+  // is still required to release the decoded CPU-side pixel buffer.
+  for (const bitmap of imageBitmaps) attempt(() => bitmap.close());
+  if (firstError) throw firstError;
 }
