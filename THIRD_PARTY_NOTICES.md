@@ -8,3 +8,12 @@ The locally packaged compressed-asset decoders are sourced from Three.js r170 (h
 - meshoptimizer decoder: MIT License (https://github.com/zeux/meshoptimizer).
 
 The corresponding upstream license texts and notices are retained in the upstream projects. These decoder assets are vendored locally so compressed models can be opened without downloading decoder code at runtime.
+
+
+## Khronos glTF Validator
+
+The offline validation engine is the official Khronos Group `gltf-validator` npm package, pinned to `2.0.0-dev.3.10` and staged by the viewer updater. It is distributed under the Apache License 2.0. The package's `LICENSE` and `NOTICES` files are included in the installed validator bundle.
+
+- Project: https://github.com/KhronosGroup/glTF-Validator
+- Package: https://www.npmjs.com/package/gltf-validator
+- Package version: 2.0.0-dev.3.10

@@ -32,6 +32,19 @@ jobs:
       - name: Test launcher HTTP server
         run: node tests/test-launcher.js
 
+      - name: Fetch pinned Khronos glTF Validator test runtime
+        shell: pwsh
+        run: |
+          $version = '2.0.0-dev.3.10'
+          New-Item -ItemType Directory -Force -Path gltf-validator | Out-Null
+          foreach ($asset in @('module.mjs', 'gltf_validator.dart.js')) {
+            Invoke-WebRequest -Uri "https://unpkg.com/gltf-validator@$version/$asset" -OutFile "gltf-validator/$asset"
+          }
+          if ((Get-Item 'gltf-validator/gltf_validator.dart.js').Length -lt 200000) {
+            throw 'Downloaded Khronos Validator runtime is unexpectedly small.'
+          }
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'gltf-validator/package.json'), '{"type":"commonjs"}')
+
       - name: Run core foundation tests
         run: node --experimental-default-type=module --test tests/*.test.js
 
