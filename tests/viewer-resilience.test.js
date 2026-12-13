@@ -8,6 +8,7 @@ const updater = await readFile(new URL('../scripts/update-viewer.ps1', import.me
 const shell = await readFile(new URL('../src/editor/ViewerShell.js', import.meta.url), 'utf8');
 const launcher = await readFile(new URL('../launcher.rs', import.meta.url), 'utf8');
 const installer = await readFile(new URL('../installer/GLB-Viewer.iss', import.meta.url), 'utf8');
+const sceneRuntimeSource = await readFile(new URL('../src/editor/SceneRuntime.js', import.meta.url), 'utf8');
 
 test('every local Three.js addon statically imported by the viewer is bundled', () => {
   const imports = [...viewer.matchAll(/from\s+['"]three\/addons\/([^'"]+)['"]/g)].map(match => match[1]);
@@ -123,6 +124,7 @@ test('model installation commits before autosave and rolls back rejected candida
 });
 
 test('scene runtime replacement supports a rollback-safe pre-removal hook', () => {
-  const runtime = readFile.toString(); // Keep this assertion focused on the viewer's transaction boundary.
   assert.ok(viewer.includes('beforeRemove(previous)'));
+  assert.ok(sceneRuntimeSource.includes('beforeRemove?.(previous, nextModel)'));
+  assert.ok(sceneRuntimeSource.includes('this.sceneStore.removeObject(nextModel.uuid)'));
 });
