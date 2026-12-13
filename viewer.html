@@ -248,7 +248,12 @@
         <label class="light-control"><span class="range-line"><span>Fill light</span><output id="fill-value">1.0</output></span><input id="fill-intensity" type="range" min="0" max="3" step=".05" value="1"></label>
         <label class="light-control"><span class="range-line"><span>Key azimuth</span><output id="azimuth-value">35°</output></span><input id="light-azimuth" type="range" min="-180" max="180" step="1" value="35"></label>
         <label class="light-control"><span class="range-line"><span>Key elevation</span><output id="elevation-value">48°</output></span><input id="light-elevation" type="range" min="5" max="85" step="1" value="48"></label>
-        <label class="light-control">Key light color <input id="key-color" type="color" value="#ffffff"></label><label class="light-control">Fill light color <input id="fill-color" type="color" value="#c8dcff"></label><label class="light-control">Rim intensity <input id="rim-intensity" type="range" min="0" max="3" step=".05" value=".65"></label><label class="light-control">Shadow strength <input id="shadow-opacity" type="range" min="0" max="1" step=".05" value=".28"></label><label><input id="shadows-toggle" type="checkbox" checked> Ground shadow</label><label class="light-control">Preset <select id="lighting-preset"><option value="studio">Studio</option><option value="soft">Soft</option><option value="dramatic">Dramatic</option><option value="neutral">Neutral</option></select></label><h3>Additional lights</h3>
+        <label class="light-control">Key light color <input id="key-color" type="color" value="#ffffff"></label><label class="light-control">Fill light color <input id="fill-color" type="color" value="#c8dcff"></label><label class="light-control">Rim intensity <input id="rim-intensity" type="range" min="0" max="3" step=".05" value=".65"></label><label class="light-control">Shadow strength <input id="shadow-opacity" type="range" min="0" max="1" step=".05" value=".28"></label><label><input id="shadows-toggle" type="checkbox" checked> Ground shadow</label><label class="light-control">Preset <select id="lighting-preset"><option value="studio">Studio</option><option value="soft">Soft</option><option value="dramatic">Dramatic</option><option value="neutral">Neutral</option></select></label>
+        <h3>Environment map</h3>
+        <label class="light-control">Load HDR environment (.hdr) <input id="environment-hdri-file" type="file" accept=".hdr,image/vnd.radiance"></label>
+        <p id="environment-status" class="workspace-note" aria-live="polite">Procedural studio environment</p>
+        <button id="environment-reset" type="button">Use default room environment</button>
+        <h3>Additional lights</h3>
         <div style="display:flex;gap:6px"><select id="new-light-type"><option value="point">Point</option><option value="spot">Spot</option><option value="directional">Directional</option></select><button id="add-light-btn" type="button">Add light</button></div>
         <select id="user-light-list" aria-label="Additional lights" style="width:100%;margin-top:8px;padding:7px"><option value="">No additional lights</option></select>
         <label class="light-control">Selected light color <input id="user-light-color" type="color" value="#ffffff" disabled></label>
@@ -327,6 +332,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EnvironmentManager } from './src/core/EnvironmentManager.js';
 import { disposeObjectResources } from './src/core/ResourceDisposer.js';
 import { PerformanceMonitor } from './src/core/PerformanceMonitor.js';
 import { RenderLoopLifecycle } from './src/core/RenderLoopLifecycle.js';
@@ -515,26 +522,36 @@ canvas.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111111);
 
-// RoomEnvironment is a procedural Scene, not an environment texture. Convert it
-// through PMREM so physically based materials receive the filtered cubemap that
-// Three.js expects. Recreate the target after WebGL context restoration.
-let environmentRenderTarget = null;
-function rebuildEnvironmentTarget() {
-  const proceduralEnvironment = new RoomEnvironment();
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  try {
-    const nextTarget = pmremGenerator.fromScene(proceduralEnvironment);
-    const previousTarget = environmentRenderTarget;
-    environmentRenderTarget = nextTarget;
-    scene.environment = nextTarget.texture;
-    previousTarget?.dispose();
-  } finally {
-    proceduralEnvironment.dispose();
-    pmremGenerator.dispose();
-  }
-}
+// EnvironmentManager owns PMREM targets and source textures, including
+// uploaded HDRI bytes so a WebGL context restore can rebuild the environment.
+const environmentManager = new EnvironmentManager({ THREE, renderer, scene, RoomEnvironment, RGBELoader });
+function rebuildEnvironmentTarget() { environmentManager.rebuild(); }
 rebuildEnvironmentTarget();
-window.addEventListener('beforeunload', () => environmentRenderTarget?.dispose(), { once: true });
+window.addEventListener('beforeunload', () => environmentManager.dispose(), { once: true });
+
+const environmentInput = document.getElementById('environment-hdri-file');
+const environmentStatus = document.getElementById('environment-status');
+environmentInput.addEventListener('change', async () => {
+  const file = environmentInput.files?.[0];
+  if (!file) return;
+  environmentStatus.textContent = 'Loading ' + file.name + '…';
+  try {
+    await environmentManager.loadHDRI(await file.arrayBuffer(), file.name);
+    environmentStatus.textContent = 'Active HDRI: ' + environmentManager.environmentName;
+  } catch (error) {
+    environmentStatus.textContent = 'Could not load HDRI: ' + (error?.message || String(error));
+  } finally {
+    environmentInput.value = '';
+  }
+});
+document.getElementById('environment-reset').addEventListener('click', () => {
+  try {
+    environmentManager.reset();
+    environmentStatus.textContent = 'Procedural studio environment';
+  } catch (error) {
+    environmentStatus.textContent = 'Could not restore the room environment: ' + (error?.message || String(error));
+  }
+});
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.set(0, 1, 3);

@@ -71,18 +71,19 @@ test('installer registers a quoted Open With command for GLB files', () => {
 });
 
 
-test('procedural RoomEnvironment is converted to a PMREM texture and released on unload', () => {
-  assert.ok(viewer.includes('new THREE.PMREMGenerator(renderer)'));
-  assert.ok(viewer.includes('pmremGenerator.fromScene(proceduralEnvironment)'));
-  assert.ok(viewer.includes('scene.environment = nextTarget.texture'));
-  assert.ok(viewer.includes('proceduralEnvironment.dispose()'));
-  assert.ok(viewer.includes('pmremGenerator.dispose()'));
-  assert.ok(viewer.includes('environmentRenderTarget?.dispose()'));
-  assert.ok(viewer.includes('previousTarget?.dispose()'));
-  assert.ok(!viewer.includes('scene.environment = new RoomEnvironment()'));
+test('EnvironmentManager owns PMREM resources and keeps uploaded HDRI local', () => {
+  assert.ok(viewer.includes("import { RGBELoader } from 'three/addons/loaders/RGBELoader.js'"));
+  assert.ok(viewer.includes("import { EnvironmentManager } from './src/core/EnvironmentManager.js'"));
+  assert.ok(viewer.includes('new EnvironmentManager({ THREE, renderer, scene, RoomEnvironment, RGBELoader })'));
+  assert.ok(viewer.includes('environmentManager.rebuild()'));
+  assert.ok(viewer.includes('environmentManager.dispose()'));
+  assert.ok(viewer.includes('environmentManager.loadHDRI(await file.arrayBuffer(), file.name)'));
+  assert.ok(viewer.includes('environmentManager.reset()'));
+  assert.ok(updater.includes("'three/examples/jsm/loaders/RGBELoader.js'"));
+  assert.ok(updater.includes("'src/core/EnvironmentManager.js'"));
 });
 
-test('WebGL context recovery pauses rendering and rebuilds viewer-owned PMREM resources', () => {
+test('WebGL context recovery rebuilds the active procedural or uploaded HDRI environment', () => {
   assert.ok(viewer.includes("import { WebGLContextLifecycle } from './src/core/WebGLContextLifecycle.js'"));
   assert.ok(viewer.includes("new WebGLContextLifecycle({"));
   assert.ok(viewer.includes("onLost() {"));

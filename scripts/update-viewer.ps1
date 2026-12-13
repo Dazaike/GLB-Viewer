@@ -102,6 +102,7 @@ try {
     'three/examples/jsm/controls/OrbitControls.js',
     'three/examples/jsm/controls/TransformControls.js',
     'three/examples/jsm/environments/RoomEnvironment.js',
+    'three/examples/jsm/loaders/RGBELoader.js',
     'three/examples/jsm/loaders/GLTFLoader.js',
     'three/examples/jsm/loaders/DRACOLoader.js',
     'three/examples/jsm/loaders/KTX2Loader.js',
@@ -129,6 +130,7 @@ try {
     'src/core/SceneCommands.js',
     'src/core/ModelInspector.js',
     'src/core/AnimationPlayback.js',
+    'src/core/EnvironmentManager.js',
     'src/core/GltfValidation.js'
   )
 
