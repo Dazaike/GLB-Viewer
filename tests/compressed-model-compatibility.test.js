@@ -72,7 +72,8 @@ test('validator is lazy-loaded from the local offline bundle, not a runtime CDN'
   assert.match(viewer, /validateGltfAsset/);
   assert.match(viewer, /inspectCompressionCompatibility/);
   assert.match(viewer, /validation-download/);
-  assert.match(updater, /gltf-validator\/module\.mjs/);
+  assert.match(updater, /Join-Path \$stageRoot 'gltf-validator'/);
+  assert.match(updater, /'module\.mjs', 'gltf_validator\.dart\.js', 'LICENSE', 'NOTICES'/);
   const validationModule = readFileSync(new URL('../src/core/GltfValidation.js', import.meta.url), 'utf8');
   assert.match(validationModule, /script\.src = new URL\('\.\.\/\.\.\/gltf-validator\/gltf_validator\.dart\.js'/);
   assert.match(validationModule, /Object\.defineProperty\(window, 'exports'/);

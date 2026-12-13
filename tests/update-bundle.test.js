@@ -40,8 +40,8 @@ test('the launcher preflights installed dependencies and the updater stages newl
 });
 test('the updater stages a pinned official Khronos validator package for offline validation', () => {
   assert.match(updater, /\$validatorVersion\s*=\s*'2\.0\.0-dev\.3\.10'/);
-  assert.match(updater, /gltf-validator\\module\.mjs/);
-  assert.match(updater, /gltf-validator\\gltf_validator\.dart\.js/);
+  assert.match(updater, /Join-Path \$stageRoot 'gltf-validator'/);
+  assert.match(updater, /'module\.mjs', 'gltf_validator\.dart\.js', 'LICENSE', 'NOTICES'/);
   assert.match(updater, /https:\/\/unpkg\.com\/gltf-validator@\$validatorVersion/);
   assert.match(updater, /-and \$asset -notlike '\*\.wasm'/);
   assert.match(updater, /Join-Path \$validatorRoot 'package\.json'/);
