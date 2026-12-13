@@ -37,6 +37,10 @@ test('inspectModel counts indexed and non-indexed mesh geometry and unique resou
   assert.deepEqual(result.bones,[]);
   assert.deepEqual(result.morphTargets,[]);
   assert.deepEqual(result.uvSets,[]);
+  assert.equal(result.geometryDetails.length,2);
+  assert.equal(result.geometryDetails[0].indexed,true);
+  assert.equal(result.geometryDetails[0].hasNormals,false);
+  assert.deepEqual(result.bounds,{min:null,max:null});
   assert.deepEqual(result.size.toArray(),[4,2,1]);
   assert.deepEqual(result.warnings,[]);
 });
@@ -57,6 +61,10 @@ test('inspectModel reports geometry and export-review warnings without mutating 
   assert.deepEqual(result.bones,['Root']);
   assert.deepEqual(result.morphTargets.map(target=>target.name),['Target 1','Smile','Blink']);
   assert.deepEqual(result.uvSets,['uv','uv1']);
+  assert.equal(result.geometryDetails.length,2);
+  assert.equal(result.geometryDetails[1].hasNormals,false);
+  assert.deepEqual(result.geometryDetails[1].uvChannels,['uv','uv1']);
+  assert.equal(result.geometryDetails[1].morphTargets,2);
   assert.equal(malformed.geometry.index.count,4);
 });
 
