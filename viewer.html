@@ -1358,7 +1358,7 @@ function loadModelFromFiles(fileList) {
     objectUrls.push(url);
     resourceMap.set(normalized, url);
     const basename = normalized.split('/').pop();
-    if (resourceMap.has(basename) && resourceMap.get(basename) !== url) ambiguousNames.add(basename);
+    if (normalized !== basename && resourceMap.has(basename) && resourceMap.get(basename) !== url) ambiguousNames.add(basename);
     else if (!resourceMap.has(basename)) resourceMap.set(basename, url);
   });
   const rootPath = normalizeLocalResourcePath(rootFile.webkitRelativePath || rootFile.name);
