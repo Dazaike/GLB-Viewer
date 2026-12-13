@@ -93,7 +93,7 @@ test('local glTF loading resolves selected sibling resources and rejects missing
 
 test('multi-file glTF is not incorrectly saved as a standalone model blob', () => {
   const multiFileLoader = viewer.slice(viewer.indexOf('function loadModelFromFiles'), viewer.indexOf('function loadModelFromFile'));
-  assert.doesNotMatch(multiFileLoader, /scheduleSave\\(/);
+  assert.doesNotMatch(multiFileLoader, /scheduleSave\(/);
 });
 
 test('stale model requests are checked before the last-model autosave is scheduled', () => {
