@@ -175,3 +175,21 @@ test('accepts the pre-readiness legacy contract when its original schema omits a
   assert.equal(result.level, 'balanced');
   assert.equal(result.signals.nativeRelay, 'available');
 });
+
+test('rejects truncated canonical profiles that do not satisfy NativeRelay v1 required fields', () => {
+  const missingOs = hardwareProfile();
+  delete missingOs.os;
+  assert.equal(isHardwareProfile(missingOs), false);
+
+  const missingRootSchema = hardwareProfile();
+  delete missingRootSchema.schema_version;
+  assert.equal(isHardwareProfile(missingRootSchema), false);
+
+  const wrongProvider = hardwareProfile();
+  wrongProvider.metadata.provider = 'Other';
+  assert.equal(isHardwareProfile(wrongProvider), false);
+
+  const missingCpuIdentity = hardwareProfile();
+  delete missingCpuIdentity.cpu.vendor;
+  assert.equal(isHardwareProfile(missingCpuIdentity), false);
+});
