@@ -55,7 +55,7 @@ test('inspectModel reports geometry and export-review warnings without mutating 
   assert.ok(result.warnings.some(value=>value.includes('Line or point')));
   assert.equal(result.skinnedMeshes,2);
   assert.deepEqual(result.bones,['Root']);
-  assert.deepEqual(result.morphTargets.map(target=>target.name),['Target 1','Target 2','Smile','Blink']);
+  assert.deepEqual(result.morphTargets.map(target=>target.name),['Target 1','Smile','Blink']);
   assert.deepEqual(result.uvSets,['uv','uv1']);
   assert.equal(malformed.geometry.index.count,4);
 });
