@@ -68,3 +68,14 @@ test('installer registers a quoted Open With command for GLB files', () => {
   assert.match(installer, /Subkey: "GLBViewer\\shell\\open\\command"/);
   assert.match(installer, /ValueData: """\{app\}\\launcher\.exe"" ""%1"""/);
 });
+
+
+test('procedural RoomEnvironment is converted to a PMREM texture and released on unload', () => {
+  assert.match(viewer, /new THREE\\.PMREMGenerator\\(renderer\\)/);
+  assert.match(viewer, /environmentPmremGenerator\\.fromScene\\(roomEnvironment\\)/);
+  assert.match(viewer, /scene\\.environment = environmentRenderTarget\\.texture/);
+  assert.match(viewer, /roomEnvironment\\.dispose\\(\\)/);
+  assert.match(viewer, /environmentPmremGenerator\\.dispose\\(\\)/);
+  assert.match(viewer, /environmentRenderTarget\\.dispose\\(\\)/);
+  assert.doesNotMatch(viewer, /scene\\.environment = new RoomEnvironment\\(\\)/);
+});
