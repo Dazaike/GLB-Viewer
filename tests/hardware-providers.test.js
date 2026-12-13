@@ -16,7 +16,7 @@ function hardwareProfile(contractId = 'nativerelay.hardware-profile') {
     },
     os: { name: 'Windows', version: '11', architecture: 'x86_64', availability: 'available' },
     schema_version: 1,
-    cpu: { brand: 'Example CPU', logical_count: 8 },
+    cpu: { vendor: 'intel', brand: 'Example CPU', logical_count: 8, availability: 'available' },
     memory: { total_bytes: 16 * 1024 ** 3, available_bytes: null, availability: 'available' },
     gpus: []
   };
