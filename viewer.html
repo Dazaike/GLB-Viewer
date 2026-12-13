@@ -180,7 +180,7 @@
     <button id="file-picker-btn" title="Open file">Open GLB</button>
     <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
     <button id="orbit-preview-btn" title="Rotate the model automatically">Orbit Preview</button><button id="pan-mode-btn" title="Drag the model to reposition it">Pan</button><button id="reset-model-position-btn" title="Reset model position">Reset position</button><button id="frame-all-btn">Frame All</button><button id="view-front-btn">Front</button><button id="view-right-btn">Right</button><button id="view-top-btn">Top</button>
-    <input type="file" id="file-input" accept=".glb,.gltf">
+    <input type="file" id="file-input" accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple>
   </div>
 
   <div id="command-overlay" hidden role="dialog" aria-modal="true" aria-label="Command search">
@@ -1249,87 +1249,155 @@ function setBackground(mode) {
   document.getElementById('bg-toggle').textContent = mode === 'light' ? 'Light' : 'Dark';
 }
 
+function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup) {
+  if (requestId !== loadRequestId) {
+    performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'stale' });
+    disposeObjectResources(gltf.scene);
+    onCleanup();
+    return;
+  }
+  const nextModel = gltf.scene;
+  const previousModel = currentModel;
+  if (previousModel && viewportWorkspace.mode !== 'material') {
+    viewportWorkspace.restoreMaterials(previousModel);
+    viewportWorkspace.mode = 'material';
+  }
+  if (orbitPreview.active) stopOrbitPreview();
+  if (previousModel) {
+    commandHistory.clear();
+    clearCurrentAnimation();
+  }
+  sceneRuntime.replaceModel(nextModel);
+  currentModel = nextModel;
+  currentAnimations = gltf.animations || [];
+  mixer = new THREE.AnimationMixer(currentModel);
+  currentAnimations.forEach((clip) => mixer.clipAction(clip).play());
+  commandPalette.refresh();
+  isDirty = false; dirtyRevision = 0; document.title='GLB Viewer'; selectedIds.clear(); lockedObjectIds.clear();
+  modelHomePosition=currentModel.position.clone();
+  currentModel.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
+  state.fileName = fileName;
+  state.fileSize = fileSize;
+  const stats = countStats(currentModel);
+  state.triangles = stats.triangles;
+  state.vertices = stats.vertices;
+  state.meshes = stats.meshes;
+  performanceMonitor.setSceneStats(stats);
+  performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'success' });
+  updateInfoChip();
+  updateInspection();
+  fitCamera(currentModel);
+  syncModelLighting();
+  refreshObjectList();
+  selectObject(null);
+  showLoading(false);
+  state.lastModelUrl = null;
+  onCleanup();
+}
+
+function failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, onCleanup) {
+  onCleanup();
+  if (requestId !== loadRequestId) return;
+  performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'failed' });
+  console.error(error);
+  showError(error && error.message ? error.message : 'It may be corrupt or not a valid GLB/glTF file, or a referenced resource may be missing.');
+  showLoading(false);
+}
+
 function loadModelFromUrl(url, fileName, fileSize, blob) {
   const requestId = ++loadRequestId;
   const loadStartedAt = performance.now();
   hideError();
-  showLoading(true, `Loading ${fileName}...`);
-
+  showLoading(true, 'Loading ' + fileName + '...');
+  const cleanup = () => releaseObjectUrl(url);
   const loader = new GLTFLoader();
-  loader.load(
-    url,
-    (gltf) => {
-      // A slower earlier request must never replace a newer user selection.
-      if (requestId !== loadRequestId) {
-        performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'stale' });
-        disposeObjectResources(gltf.scene);
-        releaseObjectUrl(url);
-        return;
-      }
-
-      const nextModel = gltf.scene;
-      const previousModel = currentModel;
-      // Restore real materials before the old model is disposed. Viewport-only
-      // wireframe/normal materials must never leak into a later model/export.
-      if (previousModel && viewportWorkspace.mode !== 'material') {
-        viewportWorkspace.restoreMaterials(previousModel);
-        viewportWorkspace.mode = 'material';
-      }
-      if (orbitPreview.active) stopOrbitPreview();
-      if (previousModel) {
-        commandHistory.clear();
-        clearCurrentAnimation();
-      }
-
-      // SceneRuntime owns model replacement and GPU-resource disposal.
-      sceneRuntime.replaceModel(nextModel);
-      currentModel = nextModel;
-      currentAnimations = gltf.animations || [];
-      mixer = new THREE.AnimationMixer(currentModel);
-      currentAnimations.forEach((clip) => mixer.clipAction(clip).play());
-
-      commandPalette.refresh();
-      isDirty = false; dirtyRevision = 0; document.title='GLB Viewer'; selectedIds.clear(); lockedObjectIds.clear();
-      modelHomePosition=currentModel.position.clone();
-      currentModel.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
-      state.fileName = fileName;
-      state.fileSize = fileSize;
-      const stats = countStats(currentModel);
-      state.triangles = stats.triangles;
-      state.vertices = stats.vertices;
-      state.meshes = stats.meshes;
-      performanceMonitor.setSceneStats(stats);
-      performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'success' });
-      updateInfoChip();
-      updateInspection();
-
-      fitCamera(currentModel);
-      syncModelLighting();
-      refreshObjectList();
-      selectObject(null);
-      showLoading(false);
-      if (blob) scheduleSave(url, blob, fileSize);
-      state.lastModelUrl = null;
-      releaseObjectUrl(url);
-    },
-    (xhr) => {
-      if (requestId !== loadRequestId || !xhr.lengthComputable) return;
-      const pct = Math.round((xhr.loaded / xhr.total) * 100);
-      updateProgress(pct);
-      document.getElementById('loading-text').textContent = `Loading ${fileName}... ${pct}%`;
-    },
-    (err) => {
-      releaseObjectUrl(url);
-      if (requestId !== loadRequestId) return;
-      performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'failed' });
-      console.error(err);
-      showError('It may be corrupt or not a valid GLB.');
-      showLoading(false);
-    }
-  );
+  loader.load(url, (gltf) => {
+    if (blob) scheduleSave(url, blob, fileSize);
+    applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup);
+  }, (xhr) => {
+    if (requestId !== loadRequestId || !xhr.lengthComputable) return;
+    const pct = Math.round((xhr.loaded / xhr.total) * 100);
+    updateProgress(pct);
+    document.getElementById('loading-text').textContent = 'Loading ' + fileName + '... ' + pct + '%';
+  }, (error) => failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, cleanup));
 }
 
-function loadModelFromFile(file) {
+function normalizeLocalResourcePath(value) {
+  let decoded = value;
+  try { decoded = decodeURIComponent(value); } catch (_) {}
+  return decoded.replace(/\\/g, '/').replace(/^\/+/, '').replace(/[?#].*$/, '');
+}
+
+function loadModelFromFiles(fileList) {
+  const files = Array.from(fileList || []).filter((file) => file && file.name);
+  const rootFile = files.find((file) => /\.gltf$/i.test(file.name)) || files.find((file) => /\.glb$/i.test(file.name));
+  if (!rootFile) return;
+  if (!/\.gltf$/i.test(rootFile.name)) {
+    loadModelFromFile(rootFile);
+    return;
+  }
+  const requestId = ++loadRequestId;
+  const loadStartedAt = performance.now();
+  const fileSize = files.reduce((total, file) => total + (file.size || 0), 0);
+  const fileName = rootFile.name;
+  const objectUrls = [];
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    objectUrls.forEach((url) => URL.revokeObjectURL(url));
+  };
+  hideError();
+  showLoading(true, 'Loading ' + fileName + ' and referenced assets...');
+  const resourceMap = new Map();
+  const ambiguousNames = new Set();
+  files.forEach((file) => {
+    const relativePath = file.webkitRelativePath || file.name;
+    const normalized = normalizeLocalResourcePath(relativePath);
+    const url = URL.createObjectURL(file);
+    objectUrls.push(url);
+    resourceMap.set(normalized, url);
+    const basename = normalized.split('/').pop();
+    if (resourceMap.has(basename) && resourceMap.get(basename) !== url) ambiguousNames.add(basename);
+    else if (!resourceMap.has(basename)) resourceMap.set(basename, url);
+  });
+  const rootPath = normalizeLocalResourcePath(rootFile.webkitRelativePath || rootFile.name);
+  const rootDirectory = rootPath.includes('/') ? rootPath.slice(0, rootPath.lastIndexOf('/') + 1) : '';
+  const baseUrl = new URL(rootDirectory, 'https://glb-viewer.local/').href;
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((resourceUrl) => {
+    if (/^(data:|blob:)/i.test(resourceUrl)) return resourceUrl;
+    let resolved;
+    try { resolved = new URL(resourceUrl, baseUrl); }
+    catch (_) { throw new Error('Invalid local asset reference: ' + resourceUrl); }
+    if (resolved.origin !== 'https://glb-viewer.local') {
+      throw new Error('External network asset references are blocked for local files: ' + resourceUrl);
+    }
+    const path = normalizeLocalResourcePath(resolved.pathname);
+    const basename = path.split('/').pop();
+    const match = resourceMap.get(path) || (!ambiguousNames.has(basename) ? resourceMap.get(basename) : null);
+    if (!match) throw new Error('Missing referenced asset: ' + resourceUrl + '. Select the .gltf file together with its .bin and texture files.');
+    return match;
+  });
+  rootFile.text().then((json) => {
+    if (requestId !== loadRequestId) { cleanup(); return; }
+    const loader = new GLTFLoader(manager);
+    loader.parse(json, baseUrl,
+      (gltf) => {
+        scheduleSave(null, rootFile, fileSize);
+        applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup);
+      },
+      (error) => failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, cleanup)
+    );
+  }).catch((error) => failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, cleanup));
+}
+
+function loadModelFromFile(file, relatedFiles) {
+  const files = relatedFiles || [file];
+  if (/\.gltf$/i.test(file.name)) {
+    loadModelFromFiles(files);
+    return;
+  }
   const url = URL.createObjectURL(file);
   loadModelFromUrl(url, file.name, file.size, file);
 }
@@ -1883,10 +1951,9 @@ document.getElementById('export-glb-btn').addEventListener('click', async () => 
 window.addEventListener('dragover', (e) => { e.preventDefault(); });
 window.addEventListener('drop', (e) => {
   e.preventDefault();
-  const file = e.dataTransfer.files[0];
-  if (file && (file.name.endsWith('.glb') || file.name.endsWith('.gltf') || file.type.includes('model'))) {
-    loadModelFromFile(file);
-  }
+  const files = Array.from(e.dataTransfer.files || []);
+  const modelFile = files.find((file) => /\.(glb|gltf)$/i.test(file.name));
+  if (modelFile) loadModelFromFile(modelFile, files);
 });
 
 // ---------- File picker ----------
@@ -1942,8 +2009,9 @@ document.getElementById('diagnostics-btn').addEventListener('click', () => {
 });
 
 document.getElementById('file-input').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (file) loadModelFromFile(file);
+  const files = Array.from(e.target.files || []);
+  const file = files.find((item) => /\.(glb|gltf)$/i.test(item.name));
+  if (file) loadModelFromFile(file, files);
 });
 
 // ---------- Background toggle ----------
