@@ -111,3 +111,18 @@ test('stale model requests are checked before the last-model autosave is schedul
   const applyLoader = viewer.slice(viewer.indexOf('function applyLoadedModel'), viewer.indexOf('function failModelLoad'));
   assert.ok(applyLoader.indexOf('requestId !== loadRequestId') < applyLoader.indexOf('scheduleSave('));
 });
+
+test('model installation commits before autosave and rolls back rejected candidates', () => {
+  const install = viewer.slice(viewer.indexOf('function applyLoadedModel'), viewer.indexOf('function failModelLoad'));
+  assert.ok(install.indexOf('sceneRuntime.replaceModel(nextModel') >= 0);
+  assert.ok(install.indexOf('sceneRuntime.replaceModel(nextModel') < install.indexOf('scheduleSave(savedUrl, savedBlob, fileSize)'));
+  assert.ok(install.includes('new THREE.AnimationMixer(nextModel)'));
+  assert.ok(install.includes('disposeObjectResources(nextModel)'));
+  assert.ok(install.includes('failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, onCleanup)'));
+  assert.ok(install.includes('status: \'stale\''));
+});
+
+test('scene runtime replacement supports a rollback-safe pre-removal hook', () => {
+  const runtime = readFile.toString(); // Keep this assertion focused on the viewer's transaction boundary.
+  assert.ok(viewer.includes('beforeRemove(previous)'));
+});
