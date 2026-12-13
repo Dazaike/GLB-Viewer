@@ -7,8 +7,13 @@ const profile = {
     contract_id: 'nativerelay.hardware-profile',
     contract_version: '1.0.0',
     schema_version: 1,
-    provider: 'NativeRelay'
+    provider: 'NativeRelay',
+    collected_at: '2026-12-13T00:00:00+00:00',
+    collector: 'native',
+    platform: 'windows'
   },
+  os: { name: 'Windows', version: '11', architecture: 'x86_64', availability: 'available' },
+  schema_version: 1,
   cpu: { logical_count: 4, availability: 'available' },
   memory: { total_bytes: 8_000_000_000, available_bytes: 4_000_000_000, availability: 'available' },
   gpus: [],
