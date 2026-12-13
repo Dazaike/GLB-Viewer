@@ -2,9 +2,14 @@ name: GLB Viewer Tests
 
 on:
   pull_request:
-    branches: [main, feat/discovery-performance-agent-layer]
+    branches: [main]
   push:
-    branches: [main, feat/remote-mcp-transport]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: glb-viewer-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows-launcher:
