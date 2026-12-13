@@ -178,11 +178,16 @@
     <button id="bg-toggle" title="Toggle dark/light background">Dark</button>
     <button id="screenshot" title="Screenshot">Screenshot</button>
     <button id="file-picker-btn" title="Open file">Open GLB</button>
-    <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
+    <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="validate-model-btn" title="Run local glTF structural validation" disabled>Validate</button><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
     <button id="orbit-preview-btn" title="Rotate the model automatically">Orbit Preview</button><button id="pan-mode-btn" title="Drag the model to reposition it">Pan</button><button id="reset-model-position-btn" title="Reset model position">Reset position</button><button id="frame-all-btn">Frame All</button><button id="view-front-btn">Front</button><button id="view-right-btn">Right</button><button id="view-top-btn">Top</button>
     <input type="file" id="file-input" accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple>
   </div>
 
+  <dialog id="validation-dialog" aria-labelledby="validation-title" style="max-width:min(680px,calc(100vw - 32px));max-height:80vh;margin:auto;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#202329;color:#f2f3f5;box-shadow:0 24px 80px rgba(0,0,0,.55)">
+    <div style="padding:16px 18px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:16px"><div><h2 id="validation-title" style="font-size:15px">glTF validation</h2><p id="validation-summary" style="margin-top:4px;color:#aeb5c1;font-size:12px"></p></div><button id="validation-close" type="button" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:6px 10px;background:rgba(255,255,255,.08);color:inherit">Close</button></div>
+    <ol id="validation-findings" style="padding:14px 34px 18px 42px;max-height:60vh;overflow:auto;font:12px/1.55 system-ui,sans-serif"></ol>
+    <p style="padding:0 18px 14px;color:#929ba8;font-size:11px">These local structural checks are a fast preflight, not a substitute for the full Khronos glTF Validator.</p>
+  </dialog>
   <div id="command-overlay" hidden role="dialog" aria-modal="true" aria-label="Command search">
     <div id="command-box"><input id="command-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command… (e.g. LIG)" aria-label="Search editor commands"><div id="command-results" data-command-results role="listbox"></div><div id="command-hint">↑ ↓ Navigate · Enter Run · Tab Complete · Esc Close · F3 Open</div></div>
   </div>
@@ -299,6 +304,9 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -324,10 +332,12 @@ import { ViewportWorkspace } from './src/editor/ViewportWorkspace.js';
 import { MultiObjectTransform } from './src/editor/MultiObjectTransform.js';
 import { getEditableMaterialSlots } from './src/editor/MaterialSlots.js';
 import { nextZoomPercent } from './src/editor/ZoomLevel.js';
+import { validateGltfDocument } from './src/core/GltfValidation.js';
 
 // ---------- Tiny vanilla in-memory UI state store ----------
 // Model state must exist before lighting preferences invoke syncModelLighting during startup.
 let currentModel = null;
+let currentGltfDocument = null;
 
 const performanceMonitor = new PerformanceMonitor();
 
@@ -1325,6 +1335,8 @@ function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, on
   }
 
   currentModel = nextModel;
+  currentGltfDocument = gltf.parser?.json || null;
+  document.getElementById('validate-model-btn').disabled = !currentGltfDocument;
   currentAnimations = gltf.animations || [];
   mixer = nextMixer;
   commandPalette.refresh();
@@ -1359,14 +1371,30 @@ function failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, onCl
   showLoading(false);
 }
 
+function createConfiguredGLTFLoader(manager = new THREE.LoadingManager()) {
+  const dracoPath = new URL('./three/examples/jsm/libs/draco/gltf/', window.location.href).href;
+  const basisPath = new URL('./three/examples/jsm/libs/basis/', window.location.href).href;
+  const dracoLoader = new DRACOLoader(manager).setDecoderPath(dracoPath).setWorkerLimit(2);
+  const ktx2Loader = new KTX2Loader(manager).setTranscoderPath(basisPath).setWorkerLimit(2).detectSupport(renderer);
+  const loader = new GLTFLoader(manager);
+  loader.setDRACOLoader(dracoLoader);
+  loader.setKTX2Loader(ktx2Loader);
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return { loader, dispose() {
+    try { dracoLoader.dispose(); } catch (error) { console.warn('[GLB Viewer] Draco decoder cleanup failed:', error); }
+    try { ktx2Loader.dispose(); } catch (error) { console.warn('[GLB Viewer] KTX2 transcoder cleanup failed:', error); }
+  }};
+}
+
 function loadModelFromUrl(url, fileName, fileSize, blob) {
   const requestId = ++loadRequestId;
   const loadStartedAt = performance.now();
   hideError();
   showLoading(true, 'Loading ' + fileName + '...');
-  const cleanup = () => releaseObjectUrl(url);
-  const loader = new GLTFLoader();
-  loader.load(url, (gltf) => {
+  let configured;
+  const cleanup = () => { configured?.dispose(); releaseObjectUrl(url); };
+  configured = createConfiguredGLTFLoader();
+  configured.loader.load(url, (gltf) => {
     applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup, blob, url);
   }, (xhr) => {
     if (requestId !== loadRequestId || !xhr.lengthComputable) return;
@@ -1395,10 +1423,12 @@ function loadModelFromFiles(fileList) {
   const fileSize = files.reduce((total, file) => total + (file.size || 0), 0);
   const fileName = rootFile.name;
   const objectUrls = [];
+  let loaderCleanup = () => {};
   let cleaned = false;
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
+    try { loaderCleanup(); } catch (error) { console.warn('[GLB Viewer] Decoder cleanup failed:', error); }
     objectUrls.forEach((url) => URL.revokeObjectURL(url));
   };
   hideError();
@@ -1424,10 +1454,17 @@ function loadModelFromFiles(fileList) {
     let resolved;
     try { resolved = new URL(resourceUrl, baseUrl); }
     catch (_) { throw new Error('Invalid local asset reference: ' + resourceUrl); }
+    const appAsset = new URL(resourceUrl, window.location.href);
+    const appAssetPath = normalizeLocalResourcePath(appAsset.pathname);
+    if (appAsset.origin === window.location.origin && (appAssetPath.startsWith('three/examples/jsm/libs/draco/gltf/') || appAssetPath.startsWith('three/examples/jsm/libs/basis/'))) return appAsset.href;
     if (resolved.origin !== 'https://glb-viewer.local') {
       throw new Error('External network asset references are blocked for local files: ' + resourceUrl);
     }
     const path = normalizeLocalResourcePath(resolved.pathname);
+    // Decoder and transcoder assets are application-owned local files, not model references.
+    if (path.startsWith('three/examples/jsm/libs/draco/gltf/') || path.startsWith('three/examples/jsm/libs/basis/')) {
+      return new URL('/' + path, window.location.href).href;
+    }
     const basename = path.split('/').pop();
     const match = resourceMap.get(path) || (!ambiguousNames.has(basename) ? resourceMap.get(basename) : null);
     if (!match) throw new Error('Missing referenced asset: ' + resourceUrl + '. Select the .gltf file together with its .bin and texture files.');
@@ -1435,8 +1472,9 @@ function loadModelFromFiles(fileList) {
   });
   rootFile.text().then((json) => {
     if (requestId !== loadRequestId) { cleanup(); return; }
-    const loader = new GLTFLoader(manager);
-    loader.parse(json, baseUrl,
+    const configured = createConfiguredGLTFLoader(manager);
+    loaderCleanup = configured.dispose;
+    configured.loader.parse(json, baseUrl,
       (gltf) => {
         applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup);
       },
@@ -2014,6 +2052,26 @@ document.getElementById('file-picker-btn').addEventListener('click', () => {
   document.getElementById('file-input').value = '';
   document.getElementById('file-input').click();
 });
+document.getElementById('validate-model-btn').addEventListener('click', () => {
+  if (!currentGltfDocument) return;
+  const report = validateGltfDocument(currentGltfDocument);
+  const dialog = document.getElementById('validation-dialog');
+  const summary = document.getElementById('validation-summary');
+  const findings = document.getElementById('validation-findings');
+  summary.textContent = `${report.errors} errors · ${report.warnings} warnings · ${report.infos} informational`;
+  findings.replaceChildren();
+  if (!report.findings.length) {
+    const item = document.createElement('li'); item.textContent = 'No structural issues found in the parsed glTF document.'; findings.appendChild(item);
+  } else report.findings.forEach((finding) => {
+    const item = document.createElement('li'); item.style.marginBottom = '9px';
+    const level = document.createElement('strong'); level.textContent = `[${finding.severity.toUpperCase()}] ${finding.code}: `;
+    level.style.color = finding.severity === 'error' ? '#ff7777' : finding.severity === 'warning' ? '#e7b56b' : '#8eb7ff';
+    item.append(level, document.createTextNode(`${finding.message}${finding.pointer ? ` (${finding.pointer})` : ''}`)); findings.appendChild(item);
+  });
+  dialog.showModal();
+});
+document.getElementById('validation-close').addEventListener('click', () => document.getElementById('validation-dialog').close());
+document.getElementById('validation-dialog').addEventListener('click', (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });
 document.getElementById('diagnostics-btn').addEventListener('click', () => {
   const gl = renderer.getContext();
   const navigation = performance.getEntriesByType('navigation')[0] || null;
