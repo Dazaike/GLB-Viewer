@@ -103,6 +103,18 @@ try {
     'three/examples/jsm/controls/TransformControls.js',
     'three/examples/jsm/environments/RoomEnvironment.js',
     'three/examples/jsm/loaders/GLTFLoader.js',
+    'three/examples/jsm/loaders/DRACOLoader.js',
+    'three/examples/jsm/loaders/KTX2Loader.js',
+    'three/examples/jsm/libs/meshopt_decoder.module.js',
+    'three/examples/jsm/libs/ktx-parse.module.js',
+    'three/examples/jsm/libs/zstddec.module.js',
+    'three/examples/jsm/utils/WorkerPool.js',
+    'three/examples/jsm/math/ColorSpaces.js',
+    'three/examples/jsm/libs/draco/gltf/draco_decoder.js',
+    'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js',
+    'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm',
+    'three/examples/jsm/libs/basis/basis_transcoder.js',
+    'three/examples/jsm/libs/basis/basis_transcoder.wasm',
     'three/examples/jsm/utils/BufferGeometryUtils.js',
     'three/examples/jsm/exporters/GLTFExporter.js',
     'src/core/ResourceDisposer.js',
@@ -115,7 +127,8 @@ try {
     'src/core/SceneStore.js',
     'src/core/CommandHistory.js',
     'src/core/SceneCommands.js',
-    'src/core/ModelInspector.js'
+    'src/core/ModelInspector.js',
+    'src/core/GltfValidation.js'
   )
 
   $stageRoot = Join-Path $UpdateRoot ('.staging-' + [guid]::NewGuid().ToString('N'))
@@ -132,7 +145,7 @@ try {
       if ($asset -eq 'viewer.html' -and ($content -notmatch '<!DOCTYPE html>' -or $content -notmatch 'GLB Viewer')) {
         throw 'Downloaded viewer.html failed its content check.'
       }
-      if ($asset.EndsWith('.js') -and $asset -ne 'src/editor/ViewerShell.js' -and $content -notmatch 'export ') {
+      if ($asset.EndsWith('.js') -and $asset -ne 'src/editor/ViewerShell.js' -and $asset -notmatch '^three/examples/jsm/libs/(draco|basis)/' -and $content -notmatch 'export ') {
         throw "Downloaded module failed its content check: $asset"
       }
     }

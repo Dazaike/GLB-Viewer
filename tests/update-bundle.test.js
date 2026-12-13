@@ -24,16 +24,20 @@ test('the staged updater bundle contains the lazy GLTFExporter module', () => {
   assert.match(updater, /^\s*'three\/examples\/jsm\/exporters\/GLTFExporter\.js',?\s*$/m);
 });
 
-test('the launcher validates every direct local module imported by viewer.html', () => {
+test('the launcher preflights installed dependencies and the updater stages newly introduced viewer modules', () => {
   const requiredBlock = launcher.match(/let required = \[([\s\S]*?)\n\s*\];/);
   assert.ok(requiredBlock, 'launcher required-file manifest exists');
   const required = new Set([...requiredBlock[1].matchAll(/"([^"]+)"/g)].map(match => match[1]));
+  const assetBlock = updater.match(/\$assets\s*=\s*@\(([\s\S]*?)\n\s*\)/);
+  assert.ok(assetBlock, 'updater asset manifest exists');
+  const staged = new Set([...assetBlock[1].matchAll(/^\s*'([^']+)'\s*,?\s*$/gm)].map(match => match[1]));
   const imports = [...viewer.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)].map(match => match[1]);
   for (const asset of imports) {
-    assert.ok(required.has(asset), 'launcher does not validate viewer dependency: ' + asset);
+    // Newly introduced modules must be staged, not mandatory preflight files:
+    // otherwise older installations could fail before their updater can run.
+    assert.ok(required.has(asset) || staged.has(asset), 'viewer dependency is neither installed nor staged: ' + asset);
   }
 });
-
 test('both MCP transports are staged for existing auto-updated installations', () => {
   assert.match(updater, /^\s*'mcp-server\.mjs',?\s*$/m);
   assert.match(updater, /^\s*'mcp-http-server\.mjs',?\s*$/m);
