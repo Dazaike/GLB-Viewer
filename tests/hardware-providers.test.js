@@ -9,8 +9,13 @@ function hardwareProfile(contractId = 'nativerelay.hardware-profile') {
       contract_id: contractId,
       contract_version: '1.0.0',
       schema_version: 1,
-      provider: 'NativeRelay'
+      provider: 'NativeRelay',
+      collected_at: '2026-12-13T00:00:00+00:00',
+      collector: 'native',
+      platform: 'windows'
     },
+    os: { name: 'Windows', version: '11', architecture: 'x86_64', availability: 'available' },
+    schema_version: 1,
     cpu: { brand: 'Example CPU', logical_count: 8 },
     memory: { total_bytes: 16 * 1024 ** 3, available_bytes: null, availability: 'available' },
     gpus: []
@@ -157,6 +162,8 @@ test('accepts additive compatible NativeRelay 1.x contract revisions', () => {
 test('accepts the pre-readiness legacy contract when its original schema omits availability metadata', () => {
   const legacy = hardwareProfile('glb-viewer.hardware-profile');
   delete legacy.metadata.schema_version;
+  delete legacy.schema_version;
+  delete legacy.os;
   delete legacy.cpu.availability;
   delete legacy.memory.availability;
   assert.equal(isHardwareProfile(legacy), true);
