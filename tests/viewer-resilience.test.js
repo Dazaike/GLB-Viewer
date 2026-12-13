@@ -127,4 +127,5 @@ test('scene runtime replacement supports a rollback-safe pre-removal hook', () =
   assert.ok(viewer.includes('beforeRemove(previous)'));
   assert.ok(sceneRuntimeSource.includes('beforeRemove?.(previous, nextModel)'));
   assert.ok(sceneRuntimeSource.includes('this.sceneStore.removeObject(nextModel.uuid)'));
+  assert.ok(viewer.includes('onDisposeError(error, model)'));
 });
