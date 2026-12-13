@@ -556,7 +556,14 @@ scene.add(rimLight);
 
 // Register the fully initialized base scene before user models are loaded.
 const sceneStore = new SceneStore(scene);
-const sceneRuntime = new SceneRuntime({ scene, sceneStore, disposeResources: disposeObjectResources });
+const sceneRuntime = new SceneRuntime({
+  scene,
+  sceneStore,
+  disposeResources: disposeObjectResources,
+  onDisposeError(error, model) {
+    console.error('[GLB Viewer] Previous model resources could not be fully released:', model?.name || model?.uuid, error);
+  }
+});
 const commandHistory = new CommandHistory({ limit: 100 });
 const transformGizmo = new TransformControls(camera, renderer.domElement);
 scene.add(transformGizmo.getHelper());
