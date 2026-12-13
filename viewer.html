@@ -1249,13 +1249,14 @@ function setBackground(mode) {
   document.getElementById('bg-toggle').textContent = mode === 'light' ? 'Light' : 'Dark';
 }
 
-function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup) {
+function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup, savedBlob, savedUrl) {
   if (requestId !== loadRequestId) {
     performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'stale' });
     disposeObjectResources(gltf.scene);
     onCleanup();
     return;
   }
+  if (savedBlob) scheduleSave(savedUrl, savedBlob, fileSize);
   const nextModel = gltf.scene;
   const previousModel = currentModel;
   if (previousModel && viewportWorkspace.mode !== 'material') {
@@ -1312,8 +1313,7 @@ function loadModelFromUrl(url, fileName, fileSize, blob) {
   const cleanup = () => releaseObjectUrl(url);
   const loader = new GLTFLoader();
   loader.load(url, (gltf) => {
-    if (blob) scheduleSave(url, blob, fileSize);
-    applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup);
+    applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup, blob, url);
   }, (xhr) => {
     if (requestId !== loadRequestId || !xhr.lengthComputable) return;
     const pct = Math.round((xhr.loaded / xhr.total) * 100);
@@ -1384,7 +1384,6 @@ function loadModelFromFiles(fileList) {
     const loader = new GLTFLoader(manager);
     loader.parse(json, baseUrl,
       (gltf) => {
-        scheduleSave(null, rootFile, fileSize);
         applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup);
       },
       (error) => failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, cleanup)
