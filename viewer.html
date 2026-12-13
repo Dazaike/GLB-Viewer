@@ -183,10 +183,11 @@
     <input type="file" id="file-input" accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple>
   </div>
 
-  <dialog id="validation-dialog" aria-labelledby="validation-title" style="max-width:min(680px,calc(100vw - 32px));max-height:80vh;margin:auto;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#202329;color:#f2f3f5;box-shadow:0 24px 80px rgba(0,0,0,.55)">
-    <div style="padding:16px 18px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:16px"><div><h2 id="validation-title" style="font-size:15px">glTF validation</h2><p id="validation-summary" style="margin-top:4px;color:#aeb5c1;font-size:12px"></p></div><button id="validation-close" type="button" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:6px 10px;background:rgba(255,255,255,.08);color:inherit">Close</button></div>
-    <ol id="validation-findings" style="padding:14px 34px 18px 42px;max-height:60vh;overflow:auto;font:12px/1.55 system-ui,sans-serif"></ol>
-    <p style="padding:0 18px 14px;color:#929ba8;font-size:11px">These local structural checks are a fast preflight, not a substitute for the full Khronos glTF Validator.</p>
+  <dialog id="validation-dialog" aria-labelledby="validation-title" style="max-width:min(760px,calc(100vw - 32px));max-height:84vh;margin:auto;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#202329;color:#f2f3f5;box-shadow:0 24px 80px rgba(0,0,0,.55)">
+    <div style="padding:16px 18px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;gap:16px"><div><h2 id="validation-title" style="font-size:15px">Khronos glTF Validator</h2><p id="validation-summary" style="margin-top:4px;color:#aeb5c1;font-size:12px">Official Khronos conformance and resource validation</p></div><button id="validation-close" type="button" style="border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:6px 10px;background:rgba(255,255,255,.08);color:inherit">Close</button></div>
+    <section style="padding:12px 18px;border-bottom:1px solid rgba(255,255,255,.1)"><strong style="font-size:12px">Compressed asset compatibility</strong><p id="validation-compatibility" style="margin-top:5px;color:#b9c0ca;font-size:12px;line-height:1.5">Compression features will be detected from the loaded asset.</p></section>
+    <ol id="validation-findings" style="padding:14px 34px 18px 42px;max-height:48vh;overflow:auto;font:12px/1.55 system-ui,sans-serif"></ol>
+    <div style="padding:0 18px 14px;display:flex;justify-content:flex-end;gap:8px"><button id="validation-download" type="button" disabled style="border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:7px 11px;background:rgba(255,255,255,.08);color:inherit">Download JSON report</button></div>
   </dialog>
   <div id="command-overlay" hidden role="dialog" aria-modal="true" aria-label="Command search">
     <div id="command-box"><input id="command-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command… (e.g. LIG)" aria-label="Search editor commands"><div id="command-results" data-command-results role="listbox"></div><div id="command-hint">↑ ↓ Navigate · Enter Run · Tab Complete · Esc Close · F3 Open</div></div>
@@ -332,12 +333,13 @@ import { ViewportWorkspace } from './src/editor/ViewportWorkspace.js';
 import { MultiObjectTransform } from './src/editor/MultiObjectTransform.js';
 import { getEditableMaterialSlots } from './src/editor/MaterialSlots.js';
 import { nextZoomPercent } from './src/editor/ZoomLevel.js';
-import { validateGltfDocument } from './src/core/GltfValidation.js';
 
 // ---------- Tiny vanilla in-memory UI state store ----------
 // Model state must exist before lighting preferences invoke syncModelLighting during startup.
 let currentModel = null;
 let currentGltfDocument = null;
+let currentValidationSource = null;
+let currentValidationReport = null;
 
 const performanceMonitor = new PerformanceMonitor();
 
@@ -1277,7 +1279,7 @@ function setBackground(mode) {
   document.getElementById('bg-toggle').textContent = mode === 'light' ? 'Light' : 'Dark';
 }
 
-function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup, savedBlob, savedUrl) {
+function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup, savedBlob, savedUrl, validationSource = null) {
   const nextModel = gltf?.scene;
   if (!nextModel) {
     failModelLoad(requestId, fileName, fileSize, loadStartedAt, new Error('The loaded file did not contain a scene.'), onCleanup);
@@ -1336,7 +1338,10 @@ function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, on
 
   currentModel = nextModel;
   currentGltfDocument = gltf.parser?.json || null;
-  document.getElementById('validate-model-btn').disabled = !currentGltfDocument;
+  currentValidationSource = validationSource;
+  currentValidationReport = null;
+  document.getElementById('validate-model-btn').disabled = !currentValidationSource;
+  document.getElementById('validation-download').disabled = true;
   currentAnimations = gltf.animations || [];
   mixer = nextMixer;
   commandPalette.refresh();
@@ -1393,9 +1398,11 @@ function loadModelFromUrl(url, fileName, fileSize, blob) {
   showLoading(true, 'Loading ' + fileName + '...');
   let configured;
   const cleanup = () => { configured?.dispose(); releaseObjectUrl(url); };
-  configured = createConfiguredGLTFLoader();
+  try { configured = createConfiguredGLTFLoader(); }
+  catch (error) { failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, cleanup); return; }
+  const validationSource = blob?.arrayBuffer ? { name: fileName, format: fileName.toLowerCase().endsWith('.gltf') ? 'gltf' : 'glb', getBytes: () => blob.arrayBuffer() } : null;
   configured.loader.load(url, (gltf) => {
-    applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup, blob, url);
+    applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup, blob, url, validationSource);
   }, (xhr) => {
     if (requestId !== loadRequestId || !xhr.lengthComputable) return;
     const pct = Math.round((xhr.loaded / xhr.total) * 100);
@@ -1434,10 +1441,15 @@ function loadModelFromFiles(fileList) {
   hideError();
   showLoading(true, 'Loading ' + fileName + ' and referenced assets...');
   const resourceMap = new Map();
+  const validationFileMap = new Map();
   const ambiguousNames = new Set();
   files.forEach((file) => {
     const relativePath = file.webkitRelativePath || file.name;
     const normalized = normalizeLocalResourcePath(relativePath);
+    validationFileMap.set(normalized, file);
+    const validationBasename = normalized.split('/').pop();
+    if (validationFileMap.has(validationBasename) && validationFileMap.get(validationBasename) !== file) ambiguousNames.add(validationBasename);
+    else if (!validationFileMap.has(validationBasename)) validationFileMap.set(validationBasename, file);
     const url = URL.createObjectURL(file);
     objectUrls.push(url);
     resourceMap.set(normalized, url);
@@ -1470,13 +1482,27 @@ function loadModelFromFiles(fileList) {
     if (!match) throw new Error('Missing referenced asset: ' + resourceUrl + '. Select the .gltf file together with its .bin and texture files.');
     return match;
   });
+  const validationSource = {
+    name: fileName,
+    format: 'gltf',
+    getBytes: () => rootFile.arrayBuffer(),
+    externalResourceFunction: async (uri) => {
+      const resolved = new URL(uri, baseUrl);
+      if (resolved.origin !== 'https://glb-viewer.local') throw new Error('External network resources are not validated for local files: ' + uri);
+      const resourcePath = normalizeLocalResourcePath(resolved.pathname);
+      const basename = resourcePath.split('/').pop();
+      const resourceFile = validationFileMap.get(resourcePath) || (!ambiguousNames.has(basename) ? validationFileMap.get(basename) : null);
+      if (!resourceFile) throw new Error('Missing validation resource: ' + uri);
+      return new Uint8Array(await resourceFile.arrayBuffer());
+    }
+  };
   rootFile.text().then((json) => {
     if (requestId !== loadRequestId) { cleanup(); return; }
     const configured = createConfiguredGLTFLoader(manager);
     loaderCleanup = configured.dispose;
     configured.loader.parse(json, baseUrl,
       (gltf) => {
-        applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup);
+        applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, cleanup, null, null, validationSource);
       },
       (error) => failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, cleanup)
     );
@@ -2052,23 +2078,76 @@ document.getElementById('file-picker-btn').addEventListener('click', () => {
   document.getElementById('file-input').value = '';
   document.getElementById('file-input').click();
 });
-document.getElementById('validate-model-btn').addEventListener('click', () => {
-  if (!currentGltfDocument) return;
-  const report = validateGltfDocument(currentGltfDocument);
+document.getElementById('validate-model-btn').addEventListener('click', async () => {
+  if (!currentValidationSource) return;
   const dialog = document.getElementById('validation-dialog');
   const summary = document.getElementById('validation-summary');
   const findings = document.getElementById('validation-findings');
-  summary.textContent = `${report.errors} errors · ${report.warnings} warnings · ${report.infos} informational`;
+  const compatibility = document.getElementById('validation-compatibility');
+  const download = document.getElementById('validation-download');
+  const button = document.getElementById('validate-model-btn');
+  button.disabled = true;
+  download.disabled = true;
+  currentValidationReport = null;
   findings.replaceChildren();
-  if (!report.findings.length) {
-    const item = document.createElement('li'); item.textContent = 'No structural issues found in the parsed glTF document.'; findings.appendChild(item);
-  } else report.findings.forEach((finding) => {
-    const item = document.createElement('li'); item.style.marginBottom = '9px';
-    const level = document.createElement('strong'); level.textContent = `[${finding.severity.toUpperCase()}] ${finding.code}: `;
-    level.style.color = finding.severity === 'error' ? '#ff7777' : finding.severity === 'warning' ? '#e7b56b' : '#8eb7ff';
-    item.append(level, document.createTextNode(`${finding.message}${finding.pointer ? ` (${finding.pointer})` : ''}`)); findings.appendChild(item);
-  });
-  dialog.showModal();
+  compatibility.textContent = 'Detecting compression features…';
+  summary.textContent = 'Loading the official Khronos validator…';
+  if (!dialog.open) dialog.showModal();
+  try {
+    const { validateGltfAsset, inspectCompressionCompatibility } = await import('./src/core/GltfValidation.js');
+    compatibility.textContent = inspectCompressionCompatibility(currentGltfDocument).summary;
+    const bytes = new Uint8Array(await currentValidationSource.getBytes());
+    const report = await validateGltfAsset(bytes, {
+      uri: currentValidationSource.name,
+      format: currentValidationSource.format,
+      externalResourceFunction: currentValidationSource.externalResourceFunction
+    });
+    currentValidationReport = report;
+    const issueSet = report.issues || {};
+    const messages = Array.isArray(issueSet.messages) ? issueSet.messages : [];
+    const counts = {
+      errors: issueSet.numErrors ?? messages.filter((item) => item.severity === 0).length,
+      warnings: issueSet.numWarnings ?? messages.filter((item) => item.severity === 1).length,
+      infos: issueSet.numInfos ?? messages.filter((item) => item.severity === 2).length,
+      hints: issueSet.numHints ?? messages.filter((item) => item.severity === 3).length
+    };
+    const validatorVersion = report.validatorVersion || 'Khronos Validator';
+    summary.textContent = `${validatorVersion} · ${counts.errors} errors · ${counts.warnings} warnings · ${counts.infos} infos · ${counts.hints} hints`;
+    if (!messages.length) {
+      const item = document.createElement('li');
+      item.textContent = 'Khronos Validator reported no issues.';
+      findings.appendChild(item);
+    } else messages.forEach((finding) => {
+      const item = document.createElement('li');
+      item.style.marginBottom = '9px';
+      const severity = Number(finding.severity);
+      const label = ['ERROR', 'WARNING', 'INFO', 'HINT'][severity] || 'ISSUE';
+      const level = document.createElement('strong');
+      level.textContent = `[${label}] ${finding.code || 'VALIDATION'}: `;
+      level.style.color = severity === 0 ? '#ff7777' : severity === 1 ? '#e7b56b' : severity === 2 ? '#8eb7ff' : '#aab2bf';
+      const detail = [finding.message, finding.pointer ? `Pointer: ${finding.pointer}` : null, finding.offset !== undefined ? `Offset: ${finding.offset}` : null].filter(Boolean).join(' · ');
+      item.append(level, document.createTextNode(detail));
+      findings.appendChild(item);
+    });
+    download.disabled = false;
+  } catch (error) {
+    summary.textContent = 'Validation could not complete.';
+    const item = document.createElement('li');
+    item.textContent = error?.message || String(error);
+    findings.appendChild(item);
+  } finally {
+    button.disabled = !currentValidationSource;
+  }
+});
+document.getElementById('validation-download').addEventListener('click', () => {
+  if (!currentValidationReport) return;
+  const blob = new Blob([JSON.stringify(currentValidationReport, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = (currentValidationSource?.name || 'model') + '.validation.report.json';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 document.getElementById('validation-close').addEventListener('click', () => document.getElementById('validation-dialog').close());
 document.getElementById('validation-dialog').addEventListener('click', (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });

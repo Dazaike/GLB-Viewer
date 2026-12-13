@@ -131,6 +131,7 @@ try {
     'src/core/GltfValidation.js'
   )
 
+  $validatorVersion = '2.0.0-dev.3.10'
   $stageRoot = Join-Path $UpdateRoot ('.staging-' + [guid]::NewGuid().ToString('N'))
   $bundleRoot = Join-Path $UpdateRoot $commitSha
   New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
@@ -141,7 +142,7 @@ try {
       $uri = "https://raw.githubusercontent.com/$Owner/$Repository/$commitSha/$asset"
       Invoke-UpdateDownload -Uri $uri -Destination $destination -Asset $asset
       $content = $null
-      if ($asset -notlike '*.glb') { $content = [System.IO.File]::ReadAllText($destination) }
+      if ($asset -notlike '*.glb' -and $asset -notlike '*.wasm') { $content = [System.IO.File]::ReadAllText($destination) }
       if ($asset -eq 'viewer.html' -and ($content -notmatch '<!DOCTYPE html>' -or $content -notmatch 'GLB Viewer')) {
         throw 'Downloaded viewer.html failed its content check.'
       }
@@ -149,6 +150,25 @@ try {
         throw "Downloaded module failed its content check: $asset"
       }
     }
+
+    # Khronos' official validator is distributed as a compiled JS package.
+    # Pin the published version and stage it beside the viewer for offline use.
+    $validatorRoot = Join-Path $stageRoot 'gltf-validator'
+    New-Item -ItemType Directory -Force -Path $validatorRoot | Out-Null
+    foreach ($validatorAsset in @('module.mjs', 'gltf_validator.dart.js', 'LICENSE', 'NOTICES')) {
+      $destination = Join-Path $validatorRoot $validatorAsset
+      $uri = "https://unpkg.com/gltf-validator@$validatorVersion/$validatorAsset"
+      Invoke-UpdateDownload -Uri $uri -Destination $destination -Asset "Khronos Validator $validatorAsset"
+      $content = [System.IO.File]::ReadAllText($destination)
+      if ($validatorAsset -eq 'module.mjs' -and $content -notmatch 'gltf_validator\.dart\.js') {
+        throw 'The Khronos Validator module entry point failed its content check.'
+      }
+      if ($validatorAsset -eq 'gltf_validator.dart.js' -and (Get-Item -LiteralPath $destination).Length -lt 200000) {
+        throw 'The Khronos Validator runtime is unexpectedly small.'
+      }
+    }
+
+    [System.IO.File]::WriteAllText((Join-Path $validatorRoot 'package.json'), '{"type":"commonjs"}')
 
     if (Test-Path -LiteralPath $bundleRoot) { Remove-Item -LiteralPath $bundleRoot -Recurse -Force }
     Move-Item -LiteralPath $stageRoot -Destination $bundleRoot

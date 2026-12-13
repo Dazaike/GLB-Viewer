@@ -38,6 +38,15 @@ test('the launcher preflights installed dependencies and the updater stages newl
     assert.ok(required.has(asset) || staged.has(asset), 'viewer dependency is neither installed nor staged: ' + asset);
   }
 });
+test('the updater stages a pinned official Khronos validator package for offline validation', () => {
+  assert.match(updater, /\$validatorVersion\s*=\s*'2\.0\.0-dev\.3\.10'/);
+  assert.match(updater, /gltf-validator\\module\.mjs/);
+  assert.match(updater, /gltf-validator\\gltf_validator\.dart\.js/);
+  assert.match(updater, /https:\/\/unpkg\.com\/gltf-validator@\$validatorVersion/);
+  assert.match(updater, /-and \$asset -notlike '\*\.wasm'/);
+  assert.match(updater, /Join-Path \$validatorRoot 'package\.json'/);
+});
+
 test('both MCP transports are staged for existing auto-updated installations', () => {
   assert.match(updater, /^\s*'mcp-server\.mjs',?\s*$/m);
   assert.match(updater, /^\s*'mcp-http-server\.mjs',?\s*$/m);
