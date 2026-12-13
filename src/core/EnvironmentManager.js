@@ -20,6 +20,11 @@ export class EnvironmentManager {
     this.environmentName = 'Room';
   }
 
+  setDefaultBackground(background) {
+    this.defaultBackground = background;
+    if (!this.hdriBytes) this.scene.background = background;
+  }
+
   rebuild() {
     const pmrem = new this.THREE.PMREMGenerator(this.renderer);
     let room = null;

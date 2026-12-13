@@ -1423,7 +1423,7 @@ function hideError() {
 function setBackground(mode) {
   state.background = mode;
   document.body.classList.toggle('light', mode === 'light');
-  scene.background = new THREE.Color(mode === 'light' ? 0xf5f5f5 : 0x111111);
+  environmentManager.setDefaultBackground(new THREE.Color(mode === 'light' ? 0xf5f5f5 : 0x111111));
   document.getElementById('bg-toggle').textContent = mode === 'light' ? 'Light' : 'Dark';
 }
 

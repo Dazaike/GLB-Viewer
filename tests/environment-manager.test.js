@@ -109,3 +109,14 @@ test('dispose releases the PMREM target and HDR source texture', () => {
   assert.equal(source.disposed, true);
   assert.equal(scene.environment, null);
 });
+
+test('background preference changes made during HDRI mode are restored after reset', () => {
+  const { manager, scene } = createHarness();
+  manager.rebuild();
+  manager.loadHDRI(new Uint8Array([1]), 'studio.hdr');
+  const lightBackground = { color: 'light' };
+  manager.setDefaultBackground(lightBackground);
+  assert.notEqual(scene.background, lightBackground);
+  manager.reset();
+  assert.equal(scene.background, lightBackground);
+});
