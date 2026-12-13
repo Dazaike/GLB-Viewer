@@ -193,6 +193,7 @@ fn validate_installation(root: &Path) -> io::Result<()> {
         "src/core/ResourceDisposer.js",
         "src/core/PerformanceMonitor.js",
         "src/core/RenderLoopLifecycle.js",
+        "src/core/WebGLContextLifecycle.js",
         "src/core/HardwareProviders.js",
         "src/core/AdaptiveQualityPolicy.js",
         "src/core/AdaptiveRendererController.js",
