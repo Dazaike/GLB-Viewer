@@ -79,3 +79,24 @@ test('procedural RoomEnvironment is converted to a PMREM texture and released on
   assert.ok(viewer.includes('environmentRenderTarget.dispose()'));
   assert.ok(!viewer.includes('scene.environment = new RoomEnvironment()'));
 });
+
+test('local glTF loading resolves selected sibling resources and rejects missing or remote assets', () => {
+  assert.ok(viewer.includes('multiple>'));
+  assert.ok(viewer.includes('loadModelFromFiles(files)'));
+  assert.ok(viewer.includes('new THREE.LoadingManager()'));
+  assert.ok(viewer.includes('manager.setURLModifier'));
+  assert.ok(viewer.includes('loader.parse(json, baseUrl'));
+  assert.ok(viewer.includes('Missing referenced asset:'));
+  assert.ok(viewer.includes('External network asset references are blocked'));
+  assert.ok(viewer.includes('objectUrls.forEach((url) => URL.revokeObjectURL(url))'));
+});
+
+test('multi-file glTF is not incorrectly saved as a standalone model blob', () => {
+  const multiFileLoader = viewer.slice(viewer.indexOf('function loadModelFromFiles'), viewer.indexOf('function loadModelFromFile'));
+  assert.doesNotMatch(multiFileLoader, /scheduleSave\\(/);
+});
+
+test('stale model requests are checked before the last-model autosave is scheduled', () => {
+  const applyLoader = viewer.slice(viewer.indexOf('function applyLoadedModel'), viewer.indexOf('function failModelLoad'));
+  assert.ok(applyLoader.indexOf('requestId !== loadRequestId') < applyLoader.indexOf('scheduleSave('));
+});
