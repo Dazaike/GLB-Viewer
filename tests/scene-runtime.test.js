@@ -96,3 +96,44 @@ test('dispose is idempotent and rejects later model operations', () => {
   assert.deepEqual(h.disposed, [model]);
   assert.throws(() => h.runtime.replaceModel(new FakeNode('later')), /disposed/);
 });
+
+test('pre-removal hook runs after candidate registration and can veto replacement', () => {
+  const h = createRuntime();
+  const current = new FakeNode('current');
+  const candidate = new FakeNode('candidate');
+  h.runtime.replaceModel(current);
+  assert.throws(() => h.runtime.replaceModel(candidate, {
+    beforeRemove(previous, next) {
+      assert.equal(previous, current);
+      assert.equal(next, candidate);
+      assert.equal(h.sceneStore.getObject('candidate'), candidate);
+      throw new Error('preparation failed');
+    }
+  }), /preparation failed/);
+  assert.equal(h.runtime.model, current);
+  assert.equal(current.parent, h.scene);
+  assert.equal(candidate.parent, null);
+  assert.deepEqual(h.disposed, []);
+});
+
+test('resource disposal failure does not make a committed replacement appear to fail', () => {
+  const scene = new FakeNode('scene');
+  const sceneStore = new SceneStore(scene);
+  const disposalErrors = [];
+  const runtime = new SceneRuntime({
+    scene,
+    sceneStore,
+    disposeResources() { throw new Error('GPU cleanup failed'); },
+    onDisposeError(error, model) { disposalErrors.push({ error, model }); }
+  });
+  const first = new FakeNode('first');
+  const second = new FakeNode('second');
+  runtime.replaceModel(first);
+  assert.equal(runtime.replaceModel(second), first);
+  assert.equal(runtime.model, second);
+  assert.equal(first.parent, null);
+  assert.equal(second.parent, scene);
+  assert.equal(disposalErrors.length, 1);
+  assert.match(disposalErrors[0].error.message, /GPU cleanup failed/);
+  assert.equal(disposalErrors[0].model, first);
+});
