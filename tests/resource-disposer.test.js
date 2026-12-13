@@ -74,3 +74,16 @@ test('does not attempt to close ordinary HTML image-like sources', () => {
   assert.doesNotThrow(() => disposeObjectResources(tree([{ material }])));
   assert.equal(texture.disposeCount, 1);
 });
+
+test('continues releasing remaining resources when one dispose callback throws', () => {
+  const geometry = { dispose() { throw new Error('geometry release failed'); } };
+  const bitmap = { closeCount: 0, close() { this.closeCount += 1; } };
+  const texture = resource({ isTexture: true, image: bitmap });
+  const material = resource({ map: texture });
+  const root = tree([{ geometry, material }]);
+
+  assert.throws(() => disposeObjectResources(root), /geometry release failed/);
+  assert.equal(texture.disposeCount, 1);
+  assert.equal(material.disposeCount, 1);
+  assert.equal(bitmap.closeCount, 1);
+});
