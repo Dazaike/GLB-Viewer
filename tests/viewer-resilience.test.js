@@ -71,11 +71,11 @@ test('installer registers a quoted Open With command for GLB files', () => {
 
 
 test('procedural RoomEnvironment is converted to a PMREM texture and released on unload', () => {
-  assert.match(viewer, /new THREE\\.PMREMGenerator\\(renderer\\)/);
-  assert.match(viewer, /environmentPmremGenerator\\.fromScene\\(roomEnvironment\\)/);
-  assert.match(viewer, /scene\\.environment = environmentRenderTarget\\.texture/);
-  assert.match(viewer, /roomEnvironment\\.dispose\\(\\)/);
-  assert.match(viewer, /environmentPmremGenerator\\.dispose\\(\\)/);
-  assert.match(viewer, /environmentRenderTarget\\.dispose\\(\\)/);
-  assert.doesNotMatch(viewer, /scene\\.environment = new RoomEnvironment\\(\\)/);
+  assert.ok(viewer.includes('new THREE.PMREMGenerator(renderer)'));
+  assert.ok(viewer.includes('environmentPmremGenerator.fromScene(roomEnvironment)'));
+  assert.ok(viewer.includes('scene.environment = environmentRenderTarget.texture'));
+  assert.ok(viewer.includes('roomEnvironment.dispose()'));
+  assert.ok(viewer.includes('environmentPmremGenerator.dispose()'));
+  assert.ok(viewer.includes('environmentRenderTarget.dispose()'));
+  assert.ok(!viewer.includes('scene.environment = new RoomEnvironment()'));
 });
