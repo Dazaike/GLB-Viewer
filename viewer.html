@@ -1261,29 +1261,65 @@ function setBackground(mode) {
 }
 
 function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup, savedBlob, savedUrl) {
-  if (requestId !== loadRequestId) {
-    performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'stale' });
-    disposeObjectResources(gltf.scene);
-    onCleanup();
+  const nextModel = gltf?.scene;
+  if (!nextModel) {
+    failModelLoad(requestId, fileName, fileSize, loadStartedAt, new Error('The loaded file did not contain a scene.'), onCleanup);
     return;
   }
-  if (savedBlob) scheduleSave(savedUrl, savedBlob, fileSize);
-  const nextModel = gltf.scene;
-  const previousModel = currentModel;
-  if (previousModel && viewportWorkspace.mode !== 'material') {
-    viewportWorkspace.restoreMaterials(previousModel);
-    viewportWorkspace.mode = 'material';
+  if (requestId !== loadRequestId) {
+    performanceMonitor.recordLoad({ fileName, fileSizeBytes: fileSize, durationMs: performance.now() - loadStartedAt, status: 'stale' });
+    try {
+      disposeObjectResources(nextModel);
+    } catch (error) {
+      console.warn('[GLB Viewer] Could not dispose a stale model:', error);
+    } finally {
+      onCleanup();
+    }
+    return;
   }
-  if (orbitPreview.active) stopOrbitPreview();
+
+  const previousModel = currentModel;
+  let nextMixer = null;
+  try {
+    // Prepare animation state before committing the scene swap. Invalid clips
+    // must not leave the currently visible model half-replaced.
+    nextMixer = new THREE.AnimationMixer(nextModel);
+    (gltf.animations || []).forEach((clip) => nextMixer.clipAction(clip).play());
+
+    sceneRuntime.replaceModel(nextModel, {
+      beforeRemove(previous) {
+        if (previous && viewportWorkspace.mode !== 'material') {
+          viewportWorkspace.restoreMaterials(previous);
+        }
+      }
+    });
+  } catch (error) {
+    if (nextMixer) {
+      try { nextMixer.stopAllAction(); nextMixer.uncacheRoot(nextModel); } catch (_) {}
+    }
+    try {
+      disposeObjectResources(nextModel);
+    } catch (disposeError) {
+      console.warn('[GLB Viewer] Could not dispose a rejected model:', disposeError);
+    }
+    failModelLoad(requestId, fileName, fileSize, loadStartedAt, error, onCleanup);
+    return;
+  }
+
+  // Persist only after the candidate has been committed successfully.
+  if (savedBlob) scheduleSave(savedUrl, savedBlob, fileSize);
   if (previousModel) {
+    if (viewportWorkspace.mode !== 'material') viewportWorkspace.mode = 'material';
+    if (orbitPreview.active) stopOrbitPreview();
     commandHistory.clear();
     clearCurrentAnimation();
+  } else if (orbitPreview.active) {
+    stopOrbitPreview();
   }
-  sceneRuntime.replaceModel(nextModel);
+
   currentModel = nextModel;
   currentAnimations = gltf.animations || [];
-  mixer = new THREE.AnimationMixer(currentModel);
-  currentAnimations.forEach((clip) => mixer.clipAction(clip).play());
+  mixer = nextMixer;
   commandPalette.refresh();
   isDirty = false; dirtyRevision = 0; document.title='GLB Viewer'; selectedIds.clear(); lockedObjectIds.clear();
   modelHomePosition=currentModel.position.clone();
