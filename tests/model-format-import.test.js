@@ -50,3 +50,12 @@ test('file picker and drag/drop route supported formats while GLB export remains
   assert.match(viewer, /loadModelFromMeshFile\(file, files, format\)/);
   assert.match(viewer, /link\.download = base \+ '-edited\.glb'/);
 });
+
+test('mesh exporters refresh world transforms before serializing the edited model', () => {
+  const start = viewer.indexOf('async function exportMeshFormat(format)');
+  const end = viewer.indexOf("document.getElementById('export-obj-btn')", start);
+  const exportHandler = viewer.slice(start, end);
+  assert.match(exportHandler, /currentModel\.updateWorldMatrix\(true, true\)/);
+  assert.match(exportHandler, /document\.body\.appendChild\(link\)/);
+  assert.match(exportHandler, /link\.remove\(\)/);
+});

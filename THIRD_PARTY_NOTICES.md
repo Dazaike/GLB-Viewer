@@ -1,13 +1,13 @@
-# Third-party decoder notices
+# Third-party notices
 
-The locally packaged compressed-asset decoders are sourced from Three.js r170 (https://github.com/mrdoob/three.js/tree/r170/examples/jsm).
+The locally packaged Three.js loader, exporter, and utility modules are sourced from Three.js r170 (https://github.com/mrdoob/three.js/tree/r170/examples/jsm).
 
-- Three.js loader and utility modules: MIT License (Three.js project).
+- Three.js loader, exporter, and utility modules: MIT License (Three.js project).
 - Draco glTF decoder: Apache License 2.0 (Google Draco; https://github.com/google/draco).
 - Basis Universal transcoder: Apache License 2.0 (Binomial/Basis Universal; https://github.com/BinomialLLC/basis_universal).
 - meshoptimizer decoder: MIT License (https://github.com/zeux/meshoptimizer).
 
-The corresponding upstream license texts and notices are retained in the upstream projects. These decoder assets are vendored locally so compressed models can be opened without downloading decoder code at runtime.
+The corresponding upstream license texts and notices are retained in the upstream projects. These modules are vendored locally so supported model formats can be imported/exported and compressed models can be opened without downloading code at runtime.
 
 
 ## Khronos glTF Validator

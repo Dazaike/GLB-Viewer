@@ -9,7 +9,7 @@
 **Need to open a 3D model without launching a heavyweight 3D suite? Open it in GLB Viewer.**  
 Rotate, zoom, and inspect your GLB in Chrome—without importing it into Blender or uploading your model.
 
-GLB Viewer is a focused, open-source 3D model viewer for quick inspection of **GLB files**. It gives you the controls you need to look around a model, without asking you to open a full 3D production application just to preview one.
+GLB Viewer is a focused, open-source 3D model viewer for quick inspection and light editing of 3D assets. The full local viewer supports **GLB, glTF, OBJ, and STL** files; OBJ imports can also use companion MTL files and selected local textures. The website demo currently remains focused on GLB/glTF.
 
 ## See it in action
 
@@ -19,10 +19,10 @@ GLB Viewer is a focused, open-source 3D model viewer for quick inspection of **G
 
 ## Why use it?
 
-- **Open a model, not a whole 3D suite.** Quickly preview a GLB when you only need to inspect it.
+- **Open a model, not a whole 3D suite.** Quickly preview GLB, glTF, OBJ, or STL files in the full local viewer.
 - **Look around naturally.** Rotate, zoom, and pan; switch perspective / orthographic projection; and jump to front, right, or top views.
 - **Make quick adjustments.** Select objects, change transforms and lighting, preview base color / metalness / roughness / opacity, and inspect mesh statistics.
-- **Export a copy.** Export edited models as a new GLB without overwriting the original file.
+- **Export a copy.** Export edited models as GLB, or export geometry-only OBJ and binary STL copies. OBJ/STL exports do not carry GLB-only data such as animation or packaged materials.
 - **Keep your files local.** The desktop workflow reads the file on your computer; it does not upload the model to a GLB Viewer server.
 - **Connect an AI agent.** Local stdio MCP works with desktop agents; an optional authenticated Streamable HTTP transport lets compatible remote MCP clients connect to the running local viewer through a private authenticated HTTPS tunnel. Model edits and exports require confirmation in the viewer.
 - **A focused experience.** No account, no project setup, and no Blender workflow required for basic viewing.
@@ -48,7 +48,11 @@ The project website also includes a browser-based preview. Open the [GLB Viewer 
 
 | Capability | Current state |
 |---|---|
-| View GLB models | Available |
+| View GLB and glTF models | Available |
+| Import OBJ and STL in the full local viewer | Available |
+| Load OBJ companion MTL files and selected local textures | Available; local references only |
+| Export edited geometry as OBJ or binary STL | Available; geometry-only exports |
+| Import OBJ/STL in the website demo | Not available; the website demo currently supports GLB/glTF |
 | Rotate, zoom, and pan | Available |
 | Windows right-click **Open With** workflow | Available |
 | Browser-based model preview | Available |
@@ -56,7 +60,7 @@ The project website also includes a browser-based preview. Open the [GLB Viewer 
 | macOS/Linux browser viewing through `viewer.html` | Available in a modern Chrome/Edge browser |
 | Native Android, iOS, macOS, or Linux app / **Open With** integration | Not available |
 | Scene tools (object selection, visibility, transforms, lighting, shading, material appearance) | Available; early editor capabilities |
-| Export edited GLB copy | Available |
+| Export edited GLB copy | Available; common conversion target for supported imports |
 | Undo/redo history, diagnostics, command search, and advanced extension workflows | Desktop viewer capabilities; browser demo does not mirror every advanced workflow |
 
 See [Platform support](PLATFORM_SUPPORT.md) for the distinction between browser viewing and native desktop file-opening integration.

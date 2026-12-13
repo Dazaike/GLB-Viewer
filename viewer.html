@@ -2406,6 +2406,9 @@ async function exportMeshFormat(format) {
       viewportWorkspace.restoreMaterials(currentModel);
       viewportWorkspace.mode = 'material';
     }
+    // Exporters consume matrixWorld; refresh the full parent/child chain so the
+    // saved mesh includes the current editor transforms, not the last render's state.
+    currentModel.updateWorldMatrix(true, true);
     let blob, extension;
     if (format === 'obj') {
       const { OBJExporter } = await import('three/addons/exporters/OBJExporter.js');
@@ -2421,7 +2424,9 @@ async function exportMeshFormat(format) {
     const link = document.createElement('a');
     link.href = url;
     link.download = base + '-edited.' + extension;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   } catch (error) {
     console.error(error);
