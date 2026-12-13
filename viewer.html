@@ -484,7 +484,17 @@ canvas.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111111);
-scene.environment = new RoomEnvironment();
+
+// RoomEnvironment is a procedural Scene, not an environment texture. Convert it
+// through PMREM so physically based materials receive the filtered cubemap that
+// Three.js expects. Keep the render target alive for the lifetime of the viewer.
+const roomEnvironment = new RoomEnvironment();
+const environmentPmremGenerator = new THREE.PMREMGenerator(renderer);
+const environmentRenderTarget = environmentPmremGenerator.fromScene(roomEnvironment);
+scene.environment = environmentRenderTarget.texture;
+roomEnvironment.dispose();
+environmentPmremGenerator.dispose();
+window.addEventListener('beforeunload', () => environmentRenderTarget.dispose(), { once: true });
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
 camera.position.set(0, 1, 3);
