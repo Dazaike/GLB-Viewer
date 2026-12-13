@@ -158,8 +158,18 @@ try {
     New-Item -ItemType Directory -Force -Path $validatorRoot | Out-Null
     foreach ($validatorAsset in @('module.mjs', 'gltf_validator.dart.js', 'LICENSE', 'NOTICES')) {
       $destination = Join-Path $validatorRoot $validatorAsset
-      $uri = "https://unpkg.com/gltf-validator@$validatorVersion/$validatorAsset"
-      Invoke-UpdateDownload -Uri $uri -Destination $destination -Asset "Khronos Validator $validatorAsset"
+      $downloaded = $false
+      foreach ($cdn in @('https://cdn.jsdelivr.net/npm', 'https://unpkg.com')) {
+        try {
+          $uri = "$cdn/gltf-validator@$validatorVersion/$validatorAsset"
+          Invoke-UpdateDownload -Uri $uri -Destination $destination -Asset "Khronos Validator $validatorAsset"
+          $downloaded = $true
+          break
+        } catch {
+          Write-UpdateLog "Validator CDN failed for $validatorAsset; trying fallback. $($_.Exception.Message)"
+        }
+      }
+      if (-not $downloaded) { throw "Could not download Khronos Validator asset: $validatorAsset" }
       $content = [System.IO.File]::ReadAllText($destination)
       if ($validatorAsset -eq 'module.mjs' -and $content -notmatch 'gltf_validator\.dart\.js') {
         throw 'The Khronos Validator module entry point failed its content check.'

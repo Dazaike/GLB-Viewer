@@ -42,7 +42,9 @@ test('the updater stages a pinned official Khronos validator package for offline
   assert.match(updater, /\$validatorVersion\s*=\s*'2\.0\.0-dev\.3\.10'/);
   assert.match(updater, /Join-Path \$stageRoot 'gltf-validator'/);
   assert.match(updater, /'module\.mjs', 'gltf_validator\.dart\.js', 'LICENSE', 'NOTICES'/);
-  assert.match(updater, /https:\/\/unpkg\.com\/gltf-validator@\$validatorVersion/);
+  assert.match(updater, /https:\/\/cdn\.jsdelivr\.net\/npm/);
+  assert.match(updater, /https:\/\/unpkg\.com/);
+  assert.match(updater, /Validator CDN failed/);
   assert.match(updater, /-and \$asset -notlike '\*\.wasm'/);
   assert.match(updater, /Join-Path \$validatorRoot 'package\.json'/);
 });

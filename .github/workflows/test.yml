@@ -38,7 +38,17 @@ jobs:
           $version = '2.0.0-dev.3.10'
           New-Item -ItemType Directory -Force -Path gltf-validator | Out-Null
           foreach ($asset in @('module.mjs', 'gltf_validator.dart.js')) {
-            Invoke-WebRequest -Uri "https://unpkg.com/gltf-validator@$version/$asset" -OutFile "gltf-validator/$asset"
+            $downloaded = $false
+            foreach ($cdn in @('https://cdn.jsdelivr.net/npm', 'https://unpkg.com')) {
+              try {
+                Invoke-WebRequest -Uri "$cdn/gltf-validator@$version/$asset" -OutFile "gltf-validator/$asset"
+                $downloaded = $true
+                break
+              } catch {
+                Write-Host "Validator CDN failed for $asset; trying fallback."
+              }
+            }
+            if (-not $downloaded) { throw "Could not download Khronos Validator asset: $asset" }
           }
           if ((Get-Item 'gltf-validator/gltf_validator.dart.js').Length -lt 200000) {
             throw 'Downloaded Khronos Validator runtime is unexpectedly small.'
