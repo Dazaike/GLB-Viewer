@@ -57,10 +57,15 @@ export function disposeObjectResources(root) {
     }
   });
 
-  for (const geometry of geometries) geometry.dispose();
-  for (const texture of textures) texture.dispose();
-  for (const material of materials) material.dispose();
+  let firstError = null;
+  const attempt = (release) => {
+    try { release(); } catch (error) { firstError ||= error; }
+  };
+  for (const geometry of geometries) attempt(() => geometry.dispose());
+  for (const texture of textures) attempt(() => texture.dispose());
+  for (const material of materials) attempt(() => material.dispose());
   // Texture.dispose() releases the WebGL allocation, but ImageBitmap.close()
   // is still required to release the decoded CPU-side pixel buffer.
-  for (const bitmap of imageBitmaps) bitmap.close();
+  for (const bitmap of imageBitmaps) attempt(() => bitmap.close());
+  if (firstError) throw firstError;
 }
