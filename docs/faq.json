@@ -15,7 +15,7 @@
     {
       "category": "Desktop vs browser",
       "question": "What is the difference between the browser viewer and Windows desktop viewer?",
-      "answer": "The browser viewer runs from this website and is useful for quick previews on supported browsers across Windows, Android, macOS and Linux. It needs the website's viewer resources and offers a focused subset of editor tools. The Windows desktop workflow installs a launcher, registers a Windows Open With option for .glb files, runs a loopback-only local server for the selected file, and opens the fuller editor in your default browser. Advanced desktop tools such as command search, diagnostics and undo/redo are not all mirrored in the website demo."
+      "answer": "The browser viewer runs from this website and is useful for quick previews on supported browsers across Windows, Android, macOS and Linux. It needs the website's viewer resources and offers a focused subset of editor tools. The Windows desktop workflow installs a launcher, registers a Windows Open With option for .glb files, runs a loopback-only local server for the selected file, and opens the fuller editor in your default browser. The desktop viewer also imports OBJ/STL, supports undoable hierarchy editing, animation playback and supported PBR material changes, and exports GLB/OBJ/STL copies. These fuller desktop workflows are not all mirrored in the website demo."
     },
     {
       "category": "Privacy & offline use",
@@ -30,7 +30,7 @@
     {
       "category": "Formats & compatibility",
       "question": "Can I open glTF files as well as GLB?",
-      "answer": "The browser demo accepts .glb and .gltf files. A .gltf file can reference separate .bin files or textures; those companion assets must also be available to the loader. GLB is a binary container that commonly packages the model and its resources together."
+      "answer": "The browser demo accepts .glb and .gltf files. The Windows desktop viewer also imports .obj and .stl; OBJ companion MTL files and referenced local textures can be supplied with the model. A .gltf file can reference separate .bin files or textures; those companion assets must also be available to the loader. The desktop viewer exports edited GLB copies with optional lossless Meshopt compression, or geometry-only OBJ and binary STL copies."
     },
     {
       "category": "Formats & compatibility",
@@ -75,7 +75,7 @@
     {
       "category": "AI agents & MCP",
       "question": "Does GLB Viewer support MCP or AI agents?",
-      "answer": "Yes. The Windows desktop viewer includes a local stdio MCP server and an optional Streamable HTTP adapter for compatible AI clients. The HTTP adapter is off by default, binds to loopback, and requires a strong bearer token. Remote access should use a private authenticated HTTPS tunnel; GLB Viewer does not provide a centrally hosted public MCP endpoint. Agents can inspect scene statistics and object details, request a viewport screenshot, and change view-only controls. Screenshots are returned only when explicitly requested. Changes to model data, undo/redo and exports require approval in the viewer."
+      "answer": "Yes. The Windows desktop viewer exposes 20 local MCP tools through stdio and an optional Streamable HTTP adapter. Agents can inspect scene objects, materials and animations; request viewport screenshots; control playback; and change view-only controls. Model transforms, visibility, rename, PBR material edits, duplicate/delete, undo/redo and GLB export require explicit viewer approval. Export supports optional Meshopt compression. The HTTP adapter is off by default, binds to loopback, and requires a strong bearer token. GLB Viewer does not provide a hosted public MCP endpoint."
     },
     {
       "category": "Performance & troubleshooting",
