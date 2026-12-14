@@ -27,6 +27,8 @@ Both transports connect to the running Windows viewer through a cryptographicall
 | undo_last_change | Approval | Undo the last editor change |
 | redo_last_change | Approval | Redo the last undone editor change |
 | export_glb_copy | Approval | Export an edited GLB copy without overwriting the source |
+| get_animation_summary | Read-only | List animation clips, durations, and track names |
+| list_materials | Read-only | List unique materials and core PBR/texture-slot properties |
 
 ## Security and data boundaries
 

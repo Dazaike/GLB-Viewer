@@ -2063,6 +2063,37 @@ if (new URLSearchParams(window.location.search).has('test')) {
 // Local MCP bridge. The launcher injects a per-session secret into this page;
 // the stdio MCP process never receives model bytes or filesystem paths.
 window.glbViewerAgent = Object.freeze({
+  getAnimationSummary() {
+    if(!currentModel)return [];
+    return (currentAnimations||[]).map((clip,index)=>({
+      index,name:clip.name||`Animation ${index+1}`,
+      duration:Number.isFinite(clip.duration)?Number(clip.duration.toFixed(4)):null,
+      tracks:Array.isArray(clip.tracks)?clip.tracks.length:0,
+      trackNames:Array.isArray(clip.tracks)?clip.tracks.slice(0,100).map(track=>track.name):[]
+    }));
+  },
+  listMaterials() {
+    if(!currentModel)return [];
+    const materials=new Map();
+    currentModel.traverse(object=>{
+      if(object.userData?.editorHelper)return;
+      const values=Array.isArray(object.material)?object.material:[object.material];
+      for(const material of values.filter(Boolean)) {
+        if(materials.has(material.uuid))continue;
+        materials.set(material.uuid,{
+          id:material.uuid,name:material.name||'Unnamed material',type:material.type||'Material',
+          color:material.color?.isColor?'#'+material.color.getHexString():null,
+          metalness:Number.isFinite(material.metalness)?material.metalness:null,
+          roughness:Number.isFinite(material.roughness)?material.roughness:null,
+          opacity:Number.isFinite(material.opacity)?material.opacity:null,
+          transparent:Boolean(material.transparent),
+          emissive:material.emissive?.isColor?'#'+material.emissive.getHexString():null,
+          textureSlots:Object.keys(material).filter(key=>material[key]?.isTexture)
+        });
+      }
+    });
+    return [...materials.values()];
+  },
   getStatus() {
     let objectCount=0;
     if(currentModel)currentModel.traverse(object=>{if(!object.userData?.editorHelper)objectCount++;});
@@ -2221,10 +2252,11 @@ window.glbViewerAgent = Object.freeze({
   if(typeof token!=='string'||token.length!==64)return;
   const approvalFreeTools=new Set([
     'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot',
-    'select_scene_object','set_camera_preset','set_shading_mode'
+    'get_animation_summary','list_materials','select_scene_object','set_camera_preset','set_shading_mode'
   ]);
   const methodByTool={
     get_viewer_status:'getStatus',get_scene_summary:'getSceneSummary',list_scene_objects:'listSceneObjects',
+    get_animation_summary:'getAnimationSummary',list_materials:'listMaterials',
     get_object_details:'getObjectDetails',capture_screenshot:'captureScreenshot',
     select_scene_object:'selectSceneObject',set_camera_preset:'setCameraPreset',set_shading_mode:'setShadingMode',
     set_object_transform:'setObjectTransform',set_object_visibility:'setObjectVisibility',
@@ -2266,6 +2298,8 @@ window.glbViewerAgent = Object.freeze({
         case 'get_scene_summary': result=window.glbViewerAgent.getSceneSummary(); break;
         case 'list_scene_objects': result=window.glbViewerAgent.listSceneObjects(); break;
         case 'get_object_details': result=window.glbViewerAgent.getObjectDetails(args.object_id); break;
+        case 'get_animation_summary': result=window.glbViewerAgent.getAnimationSummary(); break;
+        case 'list_materials': result=window.glbViewerAgent.listMaterials(); break;
         case 'capture_screenshot': result=window.glbViewerAgent.captureScreenshot(); break;
         case 'select_scene_object': result=window.glbViewerAgent.selectSceneObject(args.object_id); break;
         case 'set_camera_preset': result=window.glbViewerAgent.setCameraPreset(args.preset); break;
