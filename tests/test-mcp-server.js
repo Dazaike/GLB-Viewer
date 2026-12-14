@@ -13,13 +13,13 @@ const manifest = spawnSync(process.execPath, [server, '--self-test'], { encoding
 assert.equal(manifest.status, 0, manifest.stderr);
 const parsed = JSON.parse(manifest.stdout);
 assert.equal(parsed.server, 'glb-viewer');
-assert.equal(parsed.toolCount, 18);
+assert.equal(parsed.toolCount, 20);
 assert.equal(new Set(parsed.tools).size, parsed.toolCount);
 for (const name of [
   'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot','select_scene_object',
   'set_camera_preset','set_shading_mode','set_object_transform','set_object_visibility',
   'rename_scene_object','undo_last_change','redo_last_change','export_glb_copy',
-  'get_animation_summary','list_materials','duplicate_scene_object','delete_scene_object'
+  'get_animation_summary','list_materials','duplicate_scene_object','delete_scene_object','control_animation','set_material_properties'
 ]) assert.ok(parsed.tools.includes(name), 'missing MCP tool: '+name);
 assert.match(source, /readline\.createInterface/);
 assert.match(source, /tools\/list/);
@@ -38,7 +38,7 @@ assert.equal(protocol.status, 0, protocol.stderr);
 const messages=protocol.stdout.trim().split(/\r?\n/).map(line=>JSON.parse(line));
 assert.equal(messages[0].result.serverInfo.name,'glb-viewer');
 assert.equal(messages[0].result.capabilities.tools.listChanged,false);
-assert.equal(messages[1].result.tools.length,18);
+assert.equal(messages[1].result.tools.length,20);
 const viewerHtml=fs.readFileSync(path.join(root,'viewer.html'),'utf8');
 assert.match(viewerHtml,/id="duplicate-object-btn"/,'the scene hierarchy exposes object duplication');
 assert.match(viewerHtml,/duplicateSceneObject\(object\.uuid\)/,'the duplicate action uses the shared undoable agent operation');
@@ -48,7 +48,7 @@ assert.ok(approvalSetMatch,'viewer defines an explicit approval-free allowlist')
 const approvalFreeTools=[...approvalSetMatch[1].matchAll(/'([^']+)'/g)].map(match=>match[1]);
 assert.deepEqual(approvalFreeTools,[
   'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot',
-  'get_animation_summary','list_materials','select_scene_object','set_camera_preset','set_shading_mode'
+  'get_animation_summary','list_materials','control_animation','select_scene_object','set_camera_preset','set_shading_mode'
 ]);
 for(const mutation of [
   'set_object_transform','set_object_visibility','rename_scene_object',
