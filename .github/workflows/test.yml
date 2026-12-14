@@ -30,6 +30,14 @@ jobs:
       - name: Run core foundation tests
         run: node --experimental-default-type=module --test tests/*.test.js
 
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Test desktop viewer startup and empty-model file picker
+        run: node tests/viewer-bootstrap-browser.test.mjs
+
       - name: Test local MCP server protocol and tool manifest
         run: node tests/test-mcp-server.js
 
