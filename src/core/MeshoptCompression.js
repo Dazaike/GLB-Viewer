@@ -13,6 +13,29 @@ const ARRAY_BUFFER = 34962;
 const ELEMENT_ARRAY_BUFFER = 34963;
 const align4 = value => (value + 3) & ~3;
 
+function animationViewMetadata(json) {
+  const componentSizes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+  const componentCounts = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+  const map = new Map();
+  for (const animation of json.animations || []) {
+    for (const sampler of animation.samplers || []) {
+      for (const accessorIndex of [sampler.input, sampler.output]) {
+        const accessor = json.accessors?.[accessorIndex];
+        if (!accessor || !Number.isInteger(accessor.bufferView) || (accessor.byteOffset || 0) !== 0) continue;
+        const size = componentSizes[accessor.componentType] * componentCounts[accessor.type];
+        if (!Number.isInteger(size) || size < 4 || size > 256 || size % 4 !== 0 || !Number.isInteger(accessor.count)) continue;
+        const previous = map.get(accessor.bufferView);
+        if (previous && (previous.count !== accessor.count || previous.size !== size)) {
+          map.set(accessor.bufferView, null);
+        } else if (previous !== null) {
+          map.set(accessor.bufferView, { count: accessor.count, size, mode: 'ATTRIBUTES' });
+        }
+      }
+    }
+  }
+  return map;
+}
+
 function indexViewMetadata(json) {
   const map = new Map();
   for (const mesh of json.meshes || []) {
@@ -41,6 +64,7 @@ export async function compressMeshoptWriter(writer, encoder = MeshoptEncoder) {
   const views = json.bufferViews || [];
   const source = new Uint8Array(await new Blob(writer.buffers).arrayBuffer());
   const indices = indexViewMetadata(json);
+  const animationViews = animationViewMetadata(json);
   const plans = [];
   let compressedViews = 0;
   let originalCompressedBytes = 0;
@@ -60,7 +84,9 @@ export async function compressMeshoptWriter(writer, encoder = MeshoptEncoder) {
       if (!metadata || (metadata.mode === 'TRIANGLES' && metadata.count % 3 !== 0) || view.byteLength !== metadata.count * metadata.size) continue;
       ({ count, size: stride, mode } = metadata);
     } else {
-      continue;
+      const metadata = animationViews.get(index);
+      if (!metadata || view.byteLength !== metadata.count * metadata.size) continue;
+      ({ count, size: stride, mode } = metadata);
     }
     const offset = view.byteOffset || 0;
     if (!Number.isInteger(offset) || offset < 0 || offset + view.byteLength > source.byteLength) {
