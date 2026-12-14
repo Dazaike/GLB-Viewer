@@ -239,14 +239,14 @@ function readGlb(buffer) {
 
 test('post-export Meshopt GLB transformation awaits compression, rebuilds the container and validates', async () => {
   await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
-  const positions = new Float32Array(64 * 3);
+  const positions = new Float32Array(63 * 3);
   for (let i = 0; i < positions.length; i++) positions[i] = (i % 3) * 0.25;
   const source = new Uint8Array(positions.buffer);
   const original = makeGlb({
     asset: { version: '2.0', generator: 'GLB Viewer Meshopt export test' },
     scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 64, type: 'VEC3', min: [0,0,0], max: [0.5,0.5,0.5] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 63, type: 'VEC3', min: [0,0,0], max: [0.5,0.5,0.5] }],
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: source.byteLength, byteStride: 12, target: 34962 }],
     buffers: [{ byteLength: source.byteLength }]
   }, source);
