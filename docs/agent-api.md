@@ -29,6 +29,8 @@ Both transports connect to the running Windows viewer through a cryptographicall
 | export_glb_copy | Approval | Export an edited GLB copy without overwriting the source |
 | get_animation_summary | Read-only | List animation clips, durations, and track names |
 | list_materials | Read-only | List unique materials and core PBR/texture-slot properties |
+| duplicate_scene_object | Approval | Duplicate an object hierarchy; geometry/material resources are shared; undoable |
+| delete_scene_object | Approval | Remove an object hierarchy; undoable |
 
 ## Security and data boundaries
 

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.3",
+  "schemaVersion": "1.4",
   "product": "GLB Viewer",
   "status": "private-local-mcp",
   "transport": {
@@ -41,7 +41,9 @@
     "redo_last_change",
     "export_glb_copy",
     "get_animation_summary",
-    "list_materials"
+    "list_materials",
+    "duplicate_scene_object",
+    "delete_scene_object"
   ],
   "limitations": [
     "MCP integration targets the Windows desktop viewer",

@@ -350,7 +350,7 @@ import { detectModelFormat } from './src/core/ModelFormatSupport.js';
 import { AnimationPlayback } from './src/core/AnimationPlayback.js';
 import { SceneStore } from './src/core/SceneStore.js';
 import { CommandHistory } from './src/core/CommandHistory.js';
-import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
+import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, AddObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
 import { EditorStateStore } from './src/editor/EditorStateStore.js';
 import { ToolRegistry } from './src/editor/ToolRegistry.js';
 import { WorkspaceManager } from './src/editor/WorkspaceManager.js';
@@ -2201,6 +2201,31 @@ window.glbViewerAgent = Object.freeze({
     syncMaterialControls();saveEditorPreferences();
     return {mode};
   },
+  duplicateSceneObject(identifier) {
+    if(!currentModel)throw new Error('No model is loaded.');
+    const source=sceneStore.getObject(identifier);
+    if(!source||source.userData?.editorHelper||source===currentModel)throw new Error('This scene object cannot be duplicated.');
+    const parent=source.parent;
+    if(!parent)throw new Error('The selected object has no parent.');
+    const clone=source.clone(true);
+    clone.name=(source.name||source.type||'Object')+' Copy';
+    clone.traverse(object=>{
+      if(object.userData?.editorHelper)delete object.userData.editorHelper;
+    });
+    commandHistory.execute(new AddObjectCommand(sceneStore,clone,parent.uuid,parent.children.indexOf(source)+1));
+    selectObject(clone);markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();
+    return {objectId:clone.uuid,name:clone.name,parentId:parent.uuid};
+  },
+  deleteSceneObject(identifier) {
+    if(!currentModel)throw new Error('No model is loaded.');
+    const object=sceneStore.getObject(identifier);
+    if(!object||object.userData?.editorHelper||object===currentModel)throw new Error('This scene object cannot be deleted.');
+    const parentId=object.parent?.uuid||null;
+    commandHistory.execute(new RemoveObjectCommand(sceneStore,object.uuid));
+    if(selectedIds.has(object.uuid)||sceneStore.getSelection()===object){selectedIds.clear();selectObject(null);}
+    markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();
+    return {deletedId:identifier,parentId};
+  },
   setObjectTransform(identifier,transform) {
     if(!currentModel)throw new Error('No model is loaded.');
     const object=sceneStore.getObject(identifier);
@@ -2257,6 +2282,7 @@ window.glbViewerAgent = Object.freeze({
   const methodByTool={
     get_viewer_status:'getStatus',get_scene_summary:'getSceneSummary',list_scene_objects:'listSceneObjects',
     get_animation_summary:'getAnimationSummary',list_materials:'listMaterials',
+    duplicate_scene_object:'duplicateSceneObject',delete_scene_object:'deleteSceneObject',
     get_object_details:'getObjectDetails',capture_screenshot:'captureScreenshot',
     select_scene_object:'selectSceneObject',set_camera_preset:'setCameraPreset',set_shading_mode:'setShadingMode',
     set_object_transform:'setObjectTransform',set_object_visibility:'setObjectVisibility',
@@ -2268,7 +2294,8 @@ window.glbViewerAgent = Object.freeze({
     set_shading_mode:'change viewport shading',set_object_transform:'modify an object transform',
     set_object_visibility:'change object visibility',rename_scene_object:'rename a scene object',
     undo_last_change:'undo the last edit',redo_last_change:'redo the last edit',
-    export_glb_copy:'export an edited GLB copy'
+    export_glb_copy:'export an edited GLB copy',
+    duplicate_scene_object:'duplicate a scene object',delete_scene_object:'delete a scene object'
   };
   let polling=false;
   async function sendResult(requestId,result) {
@@ -2300,6 +2327,8 @@ window.glbViewerAgent = Object.freeze({
         case 'get_object_details': result=window.glbViewerAgent.getObjectDetails(args.object_id); break;
         case 'get_animation_summary': result=window.glbViewerAgent.getAnimationSummary(); break;
         case 'list_materials': result=window.glbViewerAgent.listMaterials(); break;
+        case 'duplicate_scene_object': result=window.glbViewerAgent.duplicateSceneObject(args.object_id); break;
+        case 'delete_scene_object': result=window.glbViewerAgent.deleteSceneObject(args.object_id); break;
         case 'capture_screenshot': result=window.glbViewerAgent.captureScreenshot(); break;
         case 'select_scene_object': result=window.glbViewerAgent.selectSceneObject(args.object_id); break;
         case 'set_camera_preset': result=window.glbViewerAgent.setCameraPreset(args.preset); break;
