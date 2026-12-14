@@ -65,7 +65,7 @@ test('Streamable HTTP MCP requires a token and serves MCP initialize/tools/list'
     assert.equal(listed.status, 200);
     const tools = (await listed.json()).result.tools;
     assert.ok(tools.some(tool => tool.name === 'capture_screenshot'));
-    assert.equal(tools.length, 14);
+    assert.equal(tools.length, 18);
 
     const wrongOrigin = await fetch(endpoint, {
       method: 'POST',

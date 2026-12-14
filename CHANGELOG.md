@@ -1,3 +1,9 @@
+## Unreleased
+
+- Adds offline Meshopt geometry compression to GLB export using the v0.18 encoder matched to the bundled Three.js decoder; compression is opt-in and leaves ineligible or non-beneficial streams uncompressed.
+- Expands the local MCP toolset to 18 tools with animation/material inspection and approval-gated object duplication/deletion.
+- Adds a scene hierarchy Duplicate action and routes hierarchy duplicate/delete through the shared undoable agent operations.
+
 ## [v1.0.17] — 2026-12-12
 
 **Feature: NativeRelay-informed adaptive rendering, diagnostics and private MCP improvements**
