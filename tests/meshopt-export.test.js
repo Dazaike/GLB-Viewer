@@ -162,7 +162,7 @@ test('a complete compressed GLB passes the Khronos validator and decodes back to
       scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
       meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
       accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min: [0,0,0], max: [0,0,0] }],
-      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: source.byteLength, byteStride: 12, target: 34962 }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: source.byteLength, target: 34962 }],
       buffers: [{ byteLength: source.byteLength }]
     },
     buffers: [source.buffer], byteOffset: source.byteLength,
