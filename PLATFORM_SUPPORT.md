@@ -23,15 +23,17 @@ Download the [Windows installer](https://github.com/VeloraTech/GLB-Viewer/releas
 
 When a model is opened through **Open With**, the launcher serves the selected file through a local server bound to the loopback interface and opens the viewer in the default browser. The model is not sent to a remote GLB Viewer server. Starting the app from the Start menu opens the viewer without a preselected model. The local server shuts down after three minutes without a viewer heartbeat; the viewer renews that heartbeat while its tab is active.
 
+The installed full viewer can open GLB, glTF, OBJ, and STL files through its **Open Model** control. OBJ files may reference companion MTL files and local textures; select the related files together. The Windows **Open With** association remains registered for `.glb` files only.
+
 The installer currently targets 64-bit Windows. The application is not digitally signed, so Windows SmartScreen may show an unfamiliar-app warning. Only install software you trust; the installer source and packaging script are available in this repository.
 
 ## Android browser preview
 
-On Android, open the [GLB Viewer website](https://veloratech.github.io/GLB-Viewer/) in Chrome, scroll to the browser viewer, and choose a `.glb` or `.gltf` file from your device. The model is rendered in the browser tab. The browser demo includes camera projection and presets, viewport shading, zoom controls, object selection/visibility, transforms, lighting, material appearance controls, mesh statistics, and edited GLB export. This remains a browser experience, not a native Android app or an offline desktop installation.
+On Android, open the [GLB Viewer website](https://veloratech.github.io/GLB-Viewer/) in Chrome, scroll to the browser viewer, and choose a `.glb` or `.gltf` file from your device. The website demo does not currently expose the full local viewer's OBJ/STL import workflow. The model is rendered in the browser tab. The browser demo includes camera projection and presets, viewport shading, zoom controls, object selection/visibility, transforms, lighting, material appearance controls, mesh statistics, and edited GLB export. This remains a browser experience, not a native Android app or an offline desktop installation.
 
 ## Browser viewer on macOS and Linux
 
-The standalone `viewer.html` page can be opened in a modern Chrome or Edge browser on macOS and Linux. This provides browser-based viewing; it does **not** install a native Open With command.
+Serve the standalone `viewer.html` page from a local HTTP server and open it in a modern Chrome or Edge browser on macOS and Linux; opening the module-based page directly as `file://` is not supported. It supports GLB, glTF, OBJ, and STL imports, including OBJ companion MTL/local texture files, plus GLB, geometry-only OBJ, and binary STL exports. This provides browser-based viewing; it does **not** install a native Open With command.
 
 The browser viewer uses the project's local Three.js files when opened from the repository. The project website's interactive demo has separate web-resource requirements and exposes a broad subset of the desktop editor. Advanced desktop workflows such as command search, diagnostics, undo/redo history, and extension runtime are not fully mirrored in the browser demo. See the [Privacy Notice](docs/privacy.html).
 

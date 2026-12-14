@@ -4,7 +4,7 @@ This roadmap distinguishes what exists today from work that is still being resea
 
 ## V1 — View and inspect
 
-**Current stable product line: v1.0.15.**
+**Current stable product line: v1.0.17.**
 
 The V1 experience provides:
 - GLB model loading and viewport inspection.
@@ -35,6 +35,21 @@ The intention is to identify the small set of model-adjustment workflows people 
 - **V2.x — Advanced capabilities:** future possibilities only; no fixed scope or delivery date.
 
 These workstreams are not all scheduled, and their ordering may change as user feedback and technical validation improve.
+
+
+## Interoperability delivery track
+
+### Phase 4A — OBJ/STL import and geometry export
+
+The current Phase 4A implementation adds format interoperability to the full local viewer without changing the GLB-centered workflow:
+
+- Import OBJ and STL files locally.
+- Resolve OBJ companion MTL files and their selected local texture resources; external network texture references are blocked.
+- Export edited geometry as OBJ or binary STL.
+- Keep GLB export as the common conversion target when the source format is OBJ or STL.
+- Keep animation and richer glTF material data on the GLB/glTF path; OBJ/STL exports are geometry-only.
+
+This phase does not include compressed GLB export or expanded MCP/agent workflows. Those remain separate follow-on work.
 
 ## Lightweight native runtime research
 

@@ -53,3 +53,14 @@ test('both MCP transports are staged for existing auto-updated installations', (
   assert.match(updater, /^\s*'mcp-server\.mjs',?\s*$/m);
   assert.match(updater, /^\s*'mcp-http-server\.mjs',?\s*$/m);
 });
+
+test('OBJ, MTL and STL import/export modules are included in the immutable update bundle', () => {
+  for (const asset of [
+    'three/examples/jsm/loaders/OBJLoader.js',
+    'three/examples/jsm/loaders/MTLLoader.js',
+    'three/examples/jsm/loaders/STLLoader.js',
+    'three/examples/jsm/exporters/OBJExporter.js',
+    'three/examples/jsm/exporters/STLExporter.js',
+    'src/core/ModelFormatSupport.js'
+  ]) assert.ok(updater.includes("'" + asset + "'"), 'updater does not stage ' + asset);
+});
