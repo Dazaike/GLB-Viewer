@@ -164,6 +164,13 @@ jobs:
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
               throw "Installed package is missing required file: $relative"
             }
+            if ($relative -eq "build-info.txt") {
+              $buildInfoLines = @(Get-Content -LiteralPath $path)
+              if ($buildInfoLines.Count -lt 2 -or $buildInfoLines[0] -notmatch '^[0-9a-f]{40}$' -or $buildInfoLines[1] -notmatch '^[0-9]+$') {
+                throw "Installed package contains invalid build metadata."
+              }
+              continue
+            }
             if ((Get-Item -LiteralPath $path).Length -lt 80) {
               throw "Installed package contains an unexpectedly small file: $relative"
             }
