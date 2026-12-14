@@ -76,12 +76,21 @@ try {
   if ($commitSha -notmatch '^[0-9a-f]{40}$') { throw 'GitHub returned an invalid commit SHA.' }
   $installedCommit = ''
   if (Test-Path -LiteralPath $ActivePath) { $installedCommit = (Get-Content -LiteralPath $ActivePath -Raw).Trim() }
-  if ($installedCommit -eq $commitSha -and (Test-Path -LiteralPath (Join-Path $UpdateRoot $commitSha))) {
-    Write-UpdateLog "Viewer bundle is already current ($commitSha)."
-    exit 0
+  $bundleRoot = Join-Path $UpdateRoot $commitSha
+  $bundleVersionPath = Join-Path $bundleRoot 'bundle-version.txt'
+  if ($installedCommit -eq $commitSha -and (Test-Path -LiteralPath $bundleRoot) -and (Test-Path -LiteralPath $bundleVersionPath)) {
+    $bundleVersion = (Get-Content -LiteralPath $bundleVersionPath -Raw).Trim()
+    if ($bundleVersion -eq $commitSha) {
+      Write-UpdateLog "Viewer bundle is already current and has a valid version marker ($commitSha)."
+      exit 0
+    }
   }
 
-  Write-UpdateLog "Update available: $installedCommit -> $commitSha."
+  if ($installedCommit -eq $commitSha) {
+    Write-UpdateLog "Cached viewer bundle $commitSha is missing its version marker; rebuilding it before activation."
+  } else {
+    Write-UpdateLog "Update available: $installedCommit -> $commitSha."
+  }
   $assets = @(
     'viewer.html',
     'mcp-server.mjs',
@@ -145,7 +154,6 @@ try {
 
   $validatorVersion = '2.0.0-dev.3.10'
   $stageRoot = Join-Path $UpdateRoot ('.staging-' + [guid]::NewGuid().ToString('N'))
-  $bundleRoot = Join-Path $UpdateRoot $commitSha
   New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
   try {
     foreach ($asset in $assets) {
@@ -191,6 +199,8 @@ try {
     }
 
     [System.IO.File]::WriteAllText((Join-Path $validatorRoot 'package.json'), '{"type":"commonjs"}')
+    # The launcher rejects update bundles created by older installers that have no matching marker.
+    [System.IO.File]::WriteAllText((Join-Path $stageRoot 'bundle-version.txt'), $commitSha, [System.Text.Encoding]::ASCII)
 
     if (Test-Path -LiteralPath $bundleRoot) { Remove-Item -LiteralPath $bundleRoot -Recurse -Force }
     Move-Item -LiteralPath $stageRoot -Destination $bundleRoot
