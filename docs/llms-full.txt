@@ -1,9 +1,9 @@
 # GLB Viewer — product and agent reference
 
-Version: 1.0.17 · Publisher: VeloraTech · License: MIT · Price: Free
+Version: 1.1.0 · Publisher: VeloraTech · License: MIT · Price: Free
 
 ## Summary
-GLB Viewer is a focused open-source application for opening and inspecting GLB/glTF 3D models. It targets the common task of checking a model without launching a full 3D production suite. It includes selected scene-editing capabilities and GLB copy export.
+GLB Viewer is a focused open-source application for opening and inspecting GLB/glTF 3D models. It targets the common task of checking a model without launching a full 3D production suite. It includes undoable scene hierarchy editing, animation and PBR material workflows, and GLB copy export with optional lossless Meshopt geometry/animation compression.
 
 ## Browser viewer
 Website: https://veloratech.github.io/GLB-Viewer/

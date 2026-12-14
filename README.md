@@ -21,10 +21,10 @@ GLB Viewer is a focused, open-source 3D model viewer for quick inspection and li
 
 - **Open a model, not a whole 3D suite.** Quickly preview GLB, glTF, OBJ, or STL files in the full local viewer.
 - **Look around naturally.** Rotate, zoom, and pan; switch perspective / orthographic projection; and jump to front, right, or top views.
-- **Make quick adjustments.** Select objects, change transforms and lighting, preview base color / metalness / roughness / opacity, and inspect mesh statistics.
-- **Export a copy.** Export edited models as GLB, or export geometry-only OBJ and binary STL copies. OBJ/STL exports do not carry GLB-only data such as animation or packaged materials.
+- **Make quick adjustments.** Select, transform, duplicate, delete, and drag objects to reorganize the scene hierarchy; edit supported material appearance and inspect mesh statistics. Changes are undoable.
+- **Export a copy.** Export edited models as GLB with optional lossless Meshopt compression for eligible geometry and animation streams, or export geometry-only OBJ and binary STL copies. OBJ/STL exports do not carry GLB-only data such as animation or packaged materials.
 - **Keep your files local.** The desktop workflow reads the file on your computer; it does not upload the model to a GLB Viewer server.
-- **Connect an AI agent.** Local stdio MCP works with desktop agents; an optional authenticated Streamable HTTP transport lets compatible remote MCP clients connect to the running local viewer through a private authenticated HTTPS tunnel. Model edits and exports require confirmation in the viewer.
+- **Connect an AI agent.** The local MCP server exposes 20 tools for scene inspection, animation playback, PBR material edits, hierarchy operations, undo/redo, and compressed GLB export. An optional authenticated Streamable HTTP transport is available for compatible clients. Model edits and exports require confirmation in the viewer.
 - **A focused experience.** No account, no project setup, and no Blender workflow required for basic viewing.
 - **Open source.** Inspect the code, report problems, and help shape the next release.
 

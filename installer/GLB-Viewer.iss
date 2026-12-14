@@ -1,6 +1,6 @@
 #define AppName "GLB Viewer"
 #ifndef AppVersion
-  #define AppVersion "1.0.17"
+  #define AppVersion "1.1.0"
 #endif
 #define AppPublisher "VeloraTech"
 
