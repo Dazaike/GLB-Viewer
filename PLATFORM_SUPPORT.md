@@ -21,7 +21,7 @@ Download the [Windows installer](https://github.com/VeloraTech/GLB-Viewer/releas
 - Adds a Start menu shortcut.
 - Provides a normal Windows uninstaller.
 
-When a model is opened through **Open With**, the launcher serves the selected file through a local server bound to the loopback interface and opens the viewer in the default browser. The model is not sent to a remote GLB Viewer server. Starting the app from the Start menu opens the viewer without a preselected model. The local server shuts down after three minutes without a viewer heartbeat; the viewer renews that heartbeat while its tab is active.
+When a model is opened through **Open With**, the launcher serves the selected file through a local server bound to the loopback interface and opens the viewer in the default browser. The model is not sent to a remote GLB Viewer server. Starting the app from the Start menu opens the Windows model picker for GLB/glTF files. Canceling closes the launcher without starting a viewer session. The local server shuts down after three minutes without a viewer heartbeat; the viewer renews that heartbeat while its tab is active.
 
 The installed full viewer can open GLB, glTF, OBJ, and STL files through its **Open Model** control. OBJ files may reference companion MTL files and local textures; select the related files together. The Windows **Open With** association remains registered for `.glb` files only.
 
