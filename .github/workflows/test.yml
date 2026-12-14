@@ -26,6 +26,59 @@ jobs:
         with:
           node-version: 22
 
+      - name: Generate test build metadata
+        shell: pwsh
+        run: |
+          $commit = $env:GITHUB_SHA
+          $timestamp = (git show -s --format=%ct $commit).Trim()
+          if ($timestamp -notmatch '^[0-9]+
+      - name: Test launcher HTTP server
+        run: node tests/test-launcher.js
+
+      - name: Fetch pinned Khronos glTF Validator test runtime
+        shell: pwsh
+        run: |
+          $version = '2.0.0-dev.3.10'
+          New-Item -ItemType Directory -Force -Path gltf-validator | Out-Null
+          foreach ($asset in @('module.mjs', 'gltf_validator.dart.js')) {
+            $downloaded = $false
+            foreach ($cdn in @('https://cdn.jsdelivr.net/npm', 'https://unpkg.com')) {
+              try {
+                Invoke-WebRequest -Uri "$cdn/gltf-validator@$version/$asset" -OutFile "gltf-validator/$asset"
+                $downloaded = $true
+                break
+              } catch {
+                Write-Host "Validator CDN failed for $asset; trying fallback."
+              }
+            }
+            if (-not $downloaded) { throw "Could not download Khronos Validator asset: $asset" }
+          }
+          if ((Get-Item 'gltf-validator/gltf_validator.dart.js').Length -lt 200000) {
+            throw 'Downloaded Khronos Validator runtime is unexpectedly small.'
+          }
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'gltf-validator/package.json'), '{"type":"commonjs"}')
+
+      - name: Run core foundation tests
+        run: node --experimental-default-type=module --test tests/*.test.js
+
+      - name: Test local MCP server protocol and tool manifest
+        run: node tests/test-mcp-server.js
+
+      - name: Check website JavaScript syntax
+        shell: bash
+        run: node --input-type=module --check < docs/script.js
+) { throw 'Could not resolve test build timestamp.' }
+          $buildInfo = $commit + [Environment]::NewLine + $timestamp + [Environment]::NewLine
+          [System.IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'build-info.txt'), $buildInfo, [System.Text.Encoding]::ASCII)
+
+      - name: Validate updater PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/update-viewer.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Format-List | Out-String | Write-Error }
+
       - name: Build Windows launcher
         run: rustc launcher.rs -o launcher.exe
 
