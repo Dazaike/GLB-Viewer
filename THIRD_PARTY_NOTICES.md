@@ -5,9 +5,31 @@ The locally packaged Three.js loader, exporter, and utility modules are sourced 
 - Three.js loader, exporter, and utility modules: MIT License (Three.js project).
 - Draco glTF decoder: Apache License 2.0 (Google Draco; https://github.com/google/draco).
 - Basis Universal transcoder: Apache License 2.0 (Binomial/Basis Universal; https://github.com/BinomialLLC/basis_universal).
-- meshoptimizer decoder: MIT License (https://github.com/zeux/meshoptimizer).
+- meshoptimizer v0.18 encoder and decoder: MIT License (https://github.com/zeux/meshoptimizer).
 
-The corresponding upstream license texts and notices are retained in the upstream projects. These modules are vendored locally so supported model formats can be imported/exported and compressed models can be opened without downloading code at runtime.
+These modules are vendored locally so supported model formats can be imported/exported and compressed models can be opened without downloading code at runtime.
+
+### meshoptimizer v0.18 — MIT License
+
+Copyright (c) 2016-2022 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 
 ## Khronos glTF Validator
