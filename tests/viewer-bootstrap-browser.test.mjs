@@ -92,7 +92,10 @@ try {
 
   {
     const { page, errors } = await openViewer('test=1&open=1&missing=1');
-    await page.waitForFunction(() => window.__GLB_VIEWER_TEST__?.currentModel === null, null, { timeout: 10000 });
+    await page.waitForFunction(() => {
+      const error = document.getElementById('error');
+      return window.__GLB_VIEWER_TEST__?.currentModel === null && error && getComputedStyle(error).display !== 'none';
+    }, null, { timeout: 10000 });
     const errorOverlay = await page.locator('#error').evaluate(element => getComputedStyle(element).display !== 'none');
     if (!errorOverlay) throw new Error('Expected the missing-model startup to show the model error state.');
 
