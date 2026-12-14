@@ -52,7 +52,7 @@ assert.deepEqual(approvalFreeTools,[
 ]);
 for(const mutation of [
   'set_object_transform','set_object_visibility','rename_scene_object',
-  'undo_last_change','redo_last_change','export_glb_copy','duplicate_scene_object','delete_scene_object'
+  'undo_last_change','redo_last_change','export_glb_copy','duplicate_scene_object','delete_scene_object','set_material_properties'
 ]) assert.ok(!approvalFreeTools.includes(mutation),'model mutation/history/export must require viewer approval: '+mutation);
 assert.match(viewerHtml,/if\(!approvalFreeTools\.has\(tool\)\)[\s\S]*?window\.confirm\(/,
   'every tool outside the read-only/view-only allowlist must pass through explicit viewer confirmation');
