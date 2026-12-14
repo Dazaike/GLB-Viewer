@@ -100,6 +100,8 @@ jobs:
           npx playwright install chromium
       - name: Run browser scene-editor and Meshopt export smoke tests
         run: node tests/run-browser-smoke.mjs
+      - name: Test desktop startup and Open GLB recovery without a model
+        run: node tests/viewer-bootstrap-browser.test.mjs
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Build installer
