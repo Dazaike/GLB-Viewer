@@ -65,3 +65,50 @@ test('Meshopt compression leaves data untouched when there are no eligible strea
   assert.equal(writer.buffers[0], original);
   assert.equal(writer.extensionsRequired.EXT_meshopt_compression, undefined);
 });
+
+test('Meshopt compresses triangle index views with the triangle-list mode', async () => {
+  const bytes = new Uint8Array(12);
+  const writer = {
+    json: {
+      buffers: [{ byteLength: bytes.length }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 12, target: 34963 }],
+      accessors: [{ bufferView: 0, componentType: 5123, count: 6 }],
+      meshes: [{ primitives: [{ indices: 0, mode: 4 }] }]
+    },
+    buffers: [bytes.buffer], byteOffset: bytes.length,
+    extensionsUsed: {}, extensionsRequired: {}
+  };
+  let mode = null;
+  const stats = await compressMeshoptWriter(writer, {
+    ready: Promise.resolve(),
+    encodeGltfBuffer(source, count, stride, selectedMode) {
+      mode = selectedMode;
+      assert.equal(count, 6);
+      assert.equal(stride, 2);
+      return new Uint8Array([9, 8, 7, 6]);
+    }
+  });
+  assert.equal(stats.compressedViews, 1);
+  assert.equal(mode, 'TRIANGLES');
+  assert.equal(writer.json.bufferViews[0].extensions.EXT_meshopt_compression.mode, 'TRIANGLES');
+  assert.equal(writer.json.bufferViews[0].extensions.EXT_meshopt_compression.byteStride, 2);
+});
+
+test('Meshopt skips malformed triangle index streams instead of passing invalid counts to the encoder', async () => {
+  const bytes = new Uint8Array(8);
+  const writer = {
+    json: {
+      buffers: [{ byteLength: bytes.length }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 8, target: 34963 }],
+      accessors: [{ bufferView: 0, componentType: 5123, count: 4 }],
+      meshes: [{ primitives: [{ indices: 0, mode: 4 }] }]
+    },
+    buffers: [bytes.buffer], byteOffset: bytes.length,
+    extensionsUsed: {}, extensionsRequired: {}
+  };
+  const stats = await compressMeshoptWriter(writer, {
+    ready: Promise.resolve(),
+    encodeGltfBuffer() { throw new Error('malformed triangle streams must not be encoded'); }
+  });
+  assert.equal(stats.compressedViews, 0);
+});

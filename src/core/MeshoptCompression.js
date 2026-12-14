@@ -57,7 +57,7 @@ export async function compressMeshoptWriter(writer, encoder = MeshoptEncoder) {
       mode = 'ATTRIBUTES';
     } else if (view.target === ELEMENT_ARRAY_BUFFER) {
       const metadata = indices.get(index);
-      if (!metadata || view.byteLength !== metadata.count * metadata.size) continue;
+      if (!metadata || (metadata.mode === 'TRIANGLES' && metadata.count % 3 !== 0) || view.byteLength !== metadata.count * metadata.size) continue;
       ({ count, size: stride, mode } = metadata);
     } else {
       continue;
