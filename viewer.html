@@ -2583,10 +2583,6 @@ async function runGlbExport(compressionOverride = null, { throwOnError = false }
     const exporter = new GLTFExporter();
     const compression = compressionSelect.value;
     let compressionStats = null;
-    if (compression === 'meshopt') {
-      const { registerMeshoptCompression } = await import('./src/core/MeshoptCompression.js');
-      registerMeshoptCompression(exporter, { onComplete: stats => { compressionStats = stats; } });
-    }
     const displayMode = viewportWorkspace.mode;
 
     // Export source materials, not temporary viewport-only shading.
@@ -2601,9 +2597,17 @@ async function runGlbExport(compressionOverride = null, { throwOnError = false }
     };
 
     currentModel.updateWorldMatrix(true, true);
-    const result = await exporter.parseAsync(currentModel, {
+    let result = await exporter.parseAsync(currentModel, {
       binary: true, onlyVisible: false, animations: currentAnimations
     });
+    if (compression === 'meshopt') {
+      // Compress only after parseAsync has resolved. Three.js r170 does not
+      // await asynchronous afterParse plugin hooks.
+      const { compressMeshoptGlb } = await import('./src/core/MeshoptCompression.js');
+      const compressed = await compressMeshoptGlb(result);
+      result = compressed.buffer;
+      compressionStats = compressed.stats;
+    }
     const blob = new Blob([result], { type: 'model/gltf-binary' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
