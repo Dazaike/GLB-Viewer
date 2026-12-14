@@ -28,10 +28,18 @@ jobs:
 
       - name: Generate test build metadata
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $commit = $env:GITHUB_SHA
-          $timestamp = (git show -s --format=%ct $commit).Trim()
-          if ($timestamp -notmatch '^[0-9]+$') { throw 'Could not resolve test build timestamp.' }
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $commitData = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/commits/$commit" -Headers $headers
+          $timestamp = [DateTimeOffset]::Parse([string]$commitData.commit.committer.date).ToUnixTimeSeconds()
+          if ($timestamp -le 0) { throw 'Could not resolve test build timestamp.' }
           $buildInfo = $commit + [Environment]::NewLine + $timestamp + [Environment]::NewLine
           [System.IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'build-info.txt'), $buildInfo, [System.Text.Encoding]::ASCII)
 
