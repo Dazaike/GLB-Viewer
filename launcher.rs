@@ -41,7 +41,20 @@ fn run() -> io::Result<()> {
     log_launcher(&root, &format!("Arguments: {:?}", env::args_os().skip(1).collect::<Vec<_>>()));
     log_launcher(&root, "Launcher started.");
     validate_installation(&root)?;
-    let model = env::args_os().nth(1).map(PathBuf::from);
+    let model = match env::args_os().nth(1).map(PathBuf::from) {
+        Some(path) => Some(path),
+        None if env::var_os("GLB_VIEWER_TEST").is_some() => None,
+        None => {
+            log_launcher(&root, "No model argument supplied; opening the native model picker.");
+            match choose_model_file()? {
+                Some(path) => Some(path),
+                None => {
+                    log_launcher(&root, "Model selection canceled; exiting without starting the viewer server.");
+                    return Ok(());
+                }
+            }
+        }
+    };
     if let Some(path) = model.as_ref() {
         if !path.is_file() {
             log_launcher(&root, &format!("Selected model does not exist: {}", path.display()));
@@ -130,6 +143,100 @@ fn run() -> io::Result<()> {
 
     let _ = fs::remove_file(&session_file);
     Ok(())
+}
+
+#[cfg(windows)]
+fn choose_model_file() -> io::Result<Option<PathBuf>> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+
+    // Tests can exercise the cancel path without opening an interactive dialog.
+    if env::var_os("GLB_VIEWER_TEST_CANCEL_FILE_PICKER").is_some() {
+        return Ok(None);
+    }
+
+    #[repr(C)]
+    struct OpenFileNameW {
+        l_struct_size: u32,
+        hwnd_owner: *mut std::ffi::c_void,
+        h_instance: *mut std::ffi::c_void,
+        lpstr_filter: *const u16,
+        lpstr_custom_filter: *mut u16,
+        n_max_cust_filter: u32,
+        n_filter_index: u32,
+        lpstr_file: *mut u16,
+        n_max_file: u32,
+        lpstr_file_title: *mut u16,
+        n_max_file_title: u32,
+        lpstr_initial_dir: *const u16,
+        lpstr_title: *const u16,
+        flags: u32,
+        n_file_offset: u16,
+        n_file_extension: u16,
+        lpstr_def_ext: *const u16,
+        l_cust_data: isize,
+        lpfn_hook: *mut std::ffi::c_void,
+        lp_template_name: *const u16,
+        pv_reserved: *mut std::ffi::c_void,
+        dw_reserved: u32,
+        flags_ex: u32,
+    }
+
+    #[link(name = "comdlg32")]
+    extern "system" {
+        fn GetOpenFileNameW(file_name: *mut OpenFileNameW) -> i32;
+        fn CommDlgExtendedError() -> u32;
+    }
+
+    let filter: Vec<u16> = "GLB and glTF models\0*.glb;*.gltf\0GLB models\0*.glb\0glTF models\0*.gltf\0\0"
+        .encode_utf16().collect();
+    let title: Vec<u16> = "Choose a GLB or glTF model to open"
+        .encode_utf16().chain(Some(0)).collect();
+    let mut buffer = vec![0u16; 32768];
+    let mut dialog = OpenFileNameW {
+        l_struct_size: std::mem::size_of::<OpenFileNameW>() as u32,
+        hwnd_owner: std::ptr::null_mut(),
+        h_instance: std::ptr::null_mut(),
+        lpstr_filter: filter.as_ptr(),
+        lpstr_custom_filter: std::ptr::null_mut(),
+        n_max_cust_filter: 0,
+        n_filter_index: 1,
+        lpstr_file: buffer.as_mut_ptr(),
+        n_max_file: buffer.len() as u32,
+        lpstr_file_title: std::ptr::null_mut(),
+        n_max_file_title: 0,
+        lpstr_initial_dir: std::ptr::null(),
+        lpstr_title: title.as_ptr(),
+        flags: 0x00001000 | 0x00000800 | 0x00080000 | 0x00000008 | 0x00000004,
+        n_file_offset: 0,
+        n_file_extension: 0,
+        lpstr_def_ext: std::ptr::null(),
+        l_cust_data: 0,
+        lpfn_hook: std::ptr::null_mut(),
+        lp_template_name: std::ptr::null(),
+        pv_reserved: std::ptr::null_mut(),
+        dw_reserved: 0,
+        flags_ex: 0,
+    };
+
+    let accepted = unsafe { GetOpenFileNameW(&mut dialog) };
+    if accepted == 0 {
+        let error_code = unsafe { CommDlgExtendedError() };
+        if error_code == 0 { return Ok(None); }
+        return Err(io::Error::new(
+            io::ErrorKind::Other,
+            format!("The Windows model picker failed (common-dialog error {error_code:#x}).")
+        ));
+    }
+
+    let end = buffer.iter().position(|character| *character == 0).unwrap_or(buffer.len());
+    if end == 0 { return Ok(None); }
+    Ok(Some(PathBuf::from(OsString::from_wide(&buffer[..end]))))
+}
+
+#[cfg(not(windows))]
+fn choose_model_file() -> io::Result<Option<PathBuf>> {
+    Ok(None)
 }
 
 fn generate_agent_token() -> io::Result<String> {
