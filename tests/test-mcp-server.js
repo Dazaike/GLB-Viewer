@@ -28,6 +28,7 @@ assert.match(source, /X-GLB-Agent-Token/);
 assert.match(source, /127\.0\.0\.1/);
 assert.match(source, /type:'image'/);
 assert.match(source, /capture_screenshot/);
+assert.match(source, /const deadline=Date\.now\(\)\+300000/, 'local export calls allow enough time for large compressed models');
 assert.doesNotMatch(source, /https?:\/\/[^'"]+\/mcp/);
 const protocol = spawnSync(process.execPath, [server], {
   encoding:'utf8',
