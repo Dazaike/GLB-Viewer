@@ -435,17 +435,45 @@ fn active_viewer_update_root(install_root: &Path) -> Option<PathBuf> {
         log_launcher(install_root, "Ignoring invalid active viewer update pointer; serving installed files.");
         return None;
     }
+
+    let build_info = match fs::read_to_string(install_root.join("build-info.txt")) {
+        Ok(info) => info,
+        Err(_) => {
+            log_launcher(install_root, "Ignoring cached viewer update because installed build metadata is missing; serving installed files.");
+            return None;
+        }
+    };
+    let mut build_lines = build_info.lines();
+    let installed_commit = build_lines.next().unwrap_or("").trim();
+    let installed_timestamp = build_lines.next().and_then(|value| value.trim().parse::<u64>().ok());
+    if installed_commit.len() != 40
+        || !installed_commit.bytes().all(|byte| byte.is_ascii_hexdigit())
+        || installed_timestamp.is_none()
+    {
+        log_launcher(install_root, "Ignoring cached viewer update because installed build metadata is invalid; serving installed files.");
+        return None;
+    }
+    let installed_timestamp = installed_timestamp.unwrap();
+
     let bundle = update_root.join(commit);
     if !bundle.is_dir() { return None; }
     let bundle_version = match fs::read_to_string(bundle.join("bundle-version.txt")) {
         Ok(version) => version,
         Err(_) => {
-            log_launcher(install_root, &format!("Ignoring legacy or incomplete update bundle {commit}: bundle-version.txt is missing; serving installed files."));
+            log_launcher(install_root, &format!("Ignoring legacy or incomplete update bundle {commit}: version marker is missing; serving installed files."));
             return None;
         }
     };
-    if bundle_version.trim() != commit {
-        log_launcher(install_root, &format!("Ignoring mismatched update bundle {commit}: bundle-version.txt does not match; serving installed files."));
+    let mut bundle_lines = bundle_version.lines();
+    let bundle_commit = bundle_lines.next().unwrap_or("").trim();
+    let bundle_timestamp = bundle_lines.next().and_then(|value| value.trim().parse::<u64>().ok());
+    if bundle_commit != commit || bundle_timestamp.is_none() {
+        log_launcher(install_root, &format!("Ignoring mismatched update bundle {commit}: version marker is invalid; serving installed files."));
+        return None;
+    }
+    let bundle_timestamp = bundle_timestamp.unwrap();
+    if bundle_timestamp < installed_timestamp {
+        log_launcher(install_root, &format!("Ignoring stale update bundle {commit} (built at {bundle_timestamp}, installed build is {installed_timestamp}); serving installed files."));
         return None;
     }
     Some(bundle)
