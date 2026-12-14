@@ -79,9 +79,11 @@ function rawGet(port, requestTarget) {
   pass('launcher executable exists');
 
   // Canceling the native file picker must exit cleanly before a server/browser session starts.
+  const pickerEnv = { ...process.env, GLB_VIEWER_TEST_CANCEL_FILE_PICKER: '1' };
+  delete pickerEnv.GLB_VIEWER_TEST;
   const canceledPicker = spawn(exe, [], {
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, GLB_VIEWER_TEST_CANCEL_FILE_PICKER: '1' }
+    env: pickerEnv
   });
   const canceledOutput = { value: '' };
   canceledPicker.stdout.on('data', chunk => { canceledOutput.value += chunk.toString(); });
