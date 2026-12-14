@@ -23,6 +23,7 @@ SetupLogging=yes
 
 [Files]
 Source: "..\launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build-info.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\viewer.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp-server.mjs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp-http-server.mjs"; DestDir: "{app}"; Flags: ignoreversion
