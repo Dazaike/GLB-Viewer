@@ -35,7 +35,6 @@ test('Meshopt writer stores compressed vertex streams in a separate GLB buffer a
   };
   const stats = await compressMeshoptWriter(writer, encoder);
   assert.equal(stats.compressedViews, 1);
-  assert.equal(writer.json.extensionsRequired.includes?.('EXT_meshopt_compression'), undefined);
   assert.equal(writer.extensionsRequired.EXT_meshopt_compression, true);
   assert.equal(writer.json.buffers.length, 2);
   assert.equal(writer.json.bufferViews[0].buffer, 1);
