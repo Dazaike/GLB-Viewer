@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { inspectCompressionCompatibility } from '../src/core/GltfValidation.js';
 import { MeshoptDecoder } from '../three/examples/jsm/libs/meshopt_decoder.module.js';
+import { MeshoptEncoder } from '../three/examples/jsm/libs/meshopt_encoder.module.js';
 
 const root = new URL('../', import.meta.url);
 const viewer = readFileSync(new URL('../viewer.html', import.meta.url), 'utf8');
@@ -85,4 +86,11 @@ test('bundled Meshopt decoder initializes and exposes glTF buffer decoding', asy
   await MeshoptDecoder.ready;
   assert.equal(typeof MeshoptDecoder.decodeGltfBuffer, 'function');
   assert.equal(typeof MeshoptDecoder.decodeGltfBufferAsync, 'function');
+});
+
+test('bundled Meshopt encoder and decoder use the same v0.18 bitstream generation', async () => {
+  await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
+  assert.equal(typeof MeshoptEncoder.encodeGltfBuffer, 'function');
+  assert.match(readFileSync(new URL('../three/examples/jsm/libs/meshopt_encoder.module.js', import.meta.url), 'utf8'), /Built from meshoptimizer 0\.18/);
+  assert.match(readFileSync(new URL('../three/examples/jsm/libs/meshopt_decoder.module.js', import.meta.url), 'utf8'), /Built from meshoptimizer 0\.18/);
 });
