@@ -74,6 +74,7 @@ test('cached viewer updates must be at least as new as the installed build', () 
   assert.match(updater, /\$commitTimestamp = \[DateTimeOffset\]::Parse/);
   assert.match(updater, /\$expectedBundleVersion/);
   assert.match(updater, /WriteAllText\(\(Join-Path \$stageRoot 'bundle-version\.txt'/);
+  assert.ok(updater.includes('"$commitSha`n$commitTimestamp`n"'), 'bundle marker must include the commit timestamp');
   assert.match(workflow, /Generate installed build metadata/);
   assert.match(workflow, /git show -s --format=%ct/);
   assert.match(installer, /build-info\.txt/);
