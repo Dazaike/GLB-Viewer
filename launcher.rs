@@ -71,7 +71,7 @@ fn run() -> io::Result<()> {
     if env::var_os("GLB_VIEWER_TEST").is_none() {
         start_viewer_bundle_refresh(&root);
     }
-    let update_root = active_viewer_update_root();
+    let update_root = active_viewer_update_root(&root);
     log_launcher(&root, &format!("Active update bundle: {}", update_root.as_deref().map(Path::display).map(|p| p.to_string()).unwrap_or_else(|| "installed files".to_string())));
     let model = model.map(fs::canonicalize).transpose()?;
     log_launcher(&root, "Binding local HTTP server to 127.0.0.1 on an ephemeral port.");
@@ -426,16 +426,29 @@ fn open_viewer_url(url: &str, root: &Path) -> io::Result<()> {
     }
 }
 
-fn active_viewer_update_root() -> Option<PathBuf> {
+fn active_viewer_update_root(install_root: &Path) -> Option<PathBuf> {
     let local_app_data = env::var_os("LOCALAPPDATA")?;
     let update_root = PathBuf::from(local_app_data).join("GLBViewer").join("updates");
     let commit = fs::read_to_string(update_root.join("active-update.txt")).ok()?;
     let commit = commit.trim();
     if commit.len() != 40 || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        log_launcher(install_root, "Ignoring invalid active viewer update pointer; serving installed files.");
         return None;
     }
     let bundle = update_root.join(commit);
-    bundle.is_dir().then_some(bundle)
+    if !bundle.is_dir() { return None; }
+    let bundle_version = match fs::read_to_string(bundle.join("bundle-version.txt")) {
+        Ok(version) => version,
+        Err(_) => {
+            log_launcher(install_root, &format!("Ignoring legacy or incomplete update bundle {commit}: bundle-version.txt is missing; serving installed files."));
+            return None;
+        }
+    };
+    if bundle_version.trim() != commit {
+        log_launcher(install_root, &format!("Ignoring mismatched update bundle {commit}: bundle-version.txt does not match; serving installed files."));
+        return None;
+    }
+    Some(bundle)
 }
 
 fn handle_request(
