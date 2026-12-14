@@ -139,7 +139,8 @@ try {
     'src/core/AnimationPlayback.js',
     'src/core/EnvironmentManager.js',
     'src/core/GltfValidation.js',
-    'src/core/MeshoptCompression.js'
+    'src/core/MeshoptCompression.js',
+    'src/core/MeshoptCompressionWorker.js'
   )
 
   $validatorVersion = '2.0.0-dev.3.10'

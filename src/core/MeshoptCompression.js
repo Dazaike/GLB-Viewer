@@ -159,14 +159,52 @@ export async function compressMeshoptWriter(writer, encoder = MeshoptEncoder) {
   };
 }
 
+
+async function compressMeshoptWriterInWorker(writer) {
+  const source = await new Blob(writer.buffers).arrayBuffer();
+  const worker = new Worker(new URL('./MeshoptCompressionWorker.js', import.meta.url), { type: 'module' });
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      worker.terminate();
+      callback(value);
+    };
+    worker.onmessage = event => {
+      const result = event.data;
+      if (!result?.ok) {
+        finish(reject, new Error(result?.error || 'Meshopt compression worker failed.'));
+        return;
+      }
+      writer.json = result.json;
+      writer.buffers = [result.binary];
+      writer.byteOffset = result.binary.byteLength;
+      Object.assign(writer.extensionsUsed, result.extensionsUsed || {});
+      Object.assign(writer.extensionsRequired, result.extensionsRequired || {});
+      finish(resolve, result.stats);
+    };
+    worker.onerror = event => finish(reject, new Error(event.message || 'Meshopt compression worker failed.'));
+    worker.onmessageerror = () => finish(reject, new Error('Meshopt compression worker returned an unreadable response.'));
+    try {
+      worker.postMessage({ json: writer.json, source }, [source]);
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
+}
+
 export function registerMeshoptCompression(exporter, options = {}) {
   if (!exporter || typeof exporter.register !== 'function') {
     throw new TypeError('A compatible GLTFExporter is required.');
   }
   const encoder = options.encoder || MeshoptEncoder;
+  const useWorker = options.useWorker !== false && encoder === MeshoptEncoder && typeof Worker !== 'undefined';
   exporter.register(writer => ({
     afterParse: async () => {
-      const stats = await compressMeshoptWriter(writer, encoder);
+      const stats = useWorker
+        ? await compressMeshoptWriterInWorker(writer)
+        : await compressMeshoptWriter(writer, encoder);
       options.onComplete?.(stats);
     }
   }));

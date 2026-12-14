@@ -94,3 +94,10 @@ test('bundled Meshopt encoder and decoder use the same v0.18 bitstream generatio
   assert.match(readFileSync(new URL('../three/examples/jsm/libs/meshopt_encoder.module.js', import.meta.url), 'utf8'), /Built from meshoptimizer 0\.18/);
   assert.match(readFileSync(new URL('../three/examples/jsm/libs/meshopt_decoder.module.js', import.meta.url), 'utf8'), /Built from meshoptimizer 0\.18/);
 });
+
+test('Meshopt compression is offloaded to a staged module worker in browser exports', () => {
+  const compressionModule = readFileSync(new URL('../src/core/MeshoptCompression.js', import.meta.url), 'utf8');
+  assert.match(compressionModule, /new Worker\(new URL\('\.\/MeshoptCompressionWorker\.js'/);
+  assert.match(compressionModule, /worker\.terminate\(\)/);
+  assert.match(updater, /'src\/core\/MeshoptCompressionWorker\.js'/);
+});
