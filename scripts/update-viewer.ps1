@@ -73,7 +73,8 @@ try {
   Write-UpdateLog 'Checking GitHub for viewer updates.'
   $commit = Invoke-RestMethod -Uri "https://api.github.com/repos/$Owner/$Repository/commits/$Branch" -Headers $headers -TimeoutSec 15
   $commitSha = [string]$commit.sha
-  if ($commitSha -notmatch '^[0-9a-f]{40}
+  if ($commitSha -notmatch '^[0-9a-f]{40}$') { throw 'GitHub returned an invalid commit SHA.' }
+  $commitTimestamp = [DateTimeOffset]::Parse([string]$commit.commit.committer.date).ToUnixTimeSeconds()
   $installedCommit = ''
   if (Test-Path -LiteralPath $ActivePath) { $installedCommit = (Get-Content -LiteralPath $ActivePath -Raw).Trim() }
   $bundleRoot = Join-Path $UpdateRoot $commitSha
