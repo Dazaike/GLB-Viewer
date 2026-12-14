@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { spawn } = require('child_process');
 const http = require('http');
 const net = require('net');
@@ -96,8 +97,20 @@ function rawGet(port, requestTarget) {
       `Exit code: ${canceledExit}; output: ${canceledOutput.value}`);
   }
 
-  // Start menu / post-install launch: no model argument must open a usable viewer.
-  const standalone = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GLB_VIEWER_TEST: '1' } });
+  // A legacy update bundle from an older installation must not override the newly installed viewer.
+  const staleLocalAppData = fs.mkdtempSync(path.join(os.tmpdir(), 'glb-viewer-stale-update-'));
+  const staleCommit = 'a'.repeat(40);
+  const staleUpdates = path.join(staleLocalAppData, 'GLBViewer', 'updates');
+  const staleBundle = path.join(staleUpdates, staleCommit);
+  fs.mkdirSync(staleBundle, { recursive: true });
+  fs.writeFileSync(path.join(staleUpdates, 'active-update.txt'), staleCommit);
+  fs.writeFileSync(path.join(staleBundle, 'viewer.html'), '<!doctype html><title>STALE UPDATE BUNDLE</title>');
+
+  // Test-mode standalone session: no model argument must still serve the installed viewer.
+  const standalone = spawn(exe, [], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GLB_VIEWER_TEST: '1', LOCALAPPDATA: staleLocalAppData }
+  });
   const standaloneOutput = { value: '' };
   standalone.stdout.on('data', chunk => { standaloneOutput.value += chunk.toString(); });
   standalone.stderr.on('data', chunk => { standaloneOutput.value += chunk.toString(); });
@@ -108,10 +121,13 @@ function rawGet(port, requestTarget) {
     else {
       pass('standalone launcher starts without a model');
       const page = await get(port, '/viewer.html');
-      if (page.status === 200 && page.body.toString().includes('GLB Viewer')) pass('normal launch serves viewer page without standalone query');
-      else fail('normal launch serves viewer page without standalone query', `HTTP ${page.status}${page.error ? `; ${page.error}` : ''}; child exit=${standalone.exitCode}`);
+      const pageHtml = page.body.toString();
+      if (page.status === 200 && pageHtml.includes('GLB Viewer') && !pageHtml.includes('STALE UPDATE BUNDLE')) {
+        pass('launcher ignores legacy update bundles without a matching version marker');
+        pass('normal launch serves viewer page without standalone query');
+      } else fail('launcher ignores legacy update bundles without a matching version marker', `HTTP ${page.status}; stale=${pageHtml.includes('STALE UPDATE BUNDLE')}; child exit=${standalone.exitCode}`);
 
-      const sessionDir = path.join(process.env.LOCALAPPDATA || path.dirname(exe), 'GLBViewer', 'mcp-sessions');
+      const sessionDir = path.join(staleLocalAppData, 'GLBViewer', 'mcp-sessions');
       standaloneSessionFile = path.join(sessionDir, String(port) + '.json');
       let session = null;
       try { session = JSON.parse(fs.readFileSync(standaloneSessionFile, 'utf8')); } catch {}
@@ -222,6 +238,7 @@ function rawGet(port, requestTarget) {
   } finally {
     standalone.kill();
     if (standaloneSessionFile) { try { fs.rmSync(standaloneSessionFile, {force:true}); } catch {} }
+    try { fs.rmSync(staleLocalAppData, { recursive: true, force: true }); } catch {}
   }
 
   // Open With: the selected model must be served byte-for-byte.
