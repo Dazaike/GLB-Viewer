@@ -87,7 +87,8 @@ async function callViewerTool(name,args) {
     body:JSON.stringify({tool:name,arguments:args||{}})
   });
   if(!accepted.ok) throw new Error('Could not reach GLB Viewer agent bridge (HTTP '+accepted.status+').');
-  const deadline=Date.now()+120000;
+  // Large local scenes may need several minutes for worker-based compression and GLB serialization.
+  const deadline=Date.now()+300000;
   while(Date.now()<deadline) {
     const response=await bridgeRequest(session,'/__agent/result?id='+encodeURIComponent(requestId),{signal:AbortSignal.timeout(3000)});
     if(response.status===200) {
