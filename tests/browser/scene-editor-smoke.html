@@ -207,8 +207,10 @@
         if (header.getUint32(0, true) !== 0x46546c67) throw new Error('Export did not produce a GLB container.');
         const jsonLength = header.getUint32(12, true);
         const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)).trim());
-        if (!json.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('The GLB did not declare required Meshopt compression. Export notice: ' + (alertMessage || 'none'));
-        if (!(json.bufferViews || []).some(view => view.extensions?.EXT_meshopt_compression)) throw new Error('No compressed buffer views were written.');
+        const compressedViews = (json.bufferViews || []).filter(view => view.extensions?.EXT_meshopt_compression);
+        if (!json.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('The GLB did not declare required Meshopt compression. used=' + JSON.stringify(json.extensionsUsed) + ' required=' + JSON.stringify(json.extensionsRequired) + ' compressedViews=' + compressedViews.length + ' notice=' + (alertMessage || 'none'));
+        if (!compressedViews.length) throw new Error('No compressed buffer views were written.');
+
       });
 
       status.textContent = 'Completed. These checks ran in the browser against the embedded viewer.';
