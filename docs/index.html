@@ -280,7 +280,7 @@
           </details>
           <details class="faq-item" data-faq-category="Editing & export">
             <summary><span class="faq-number">09</span><span class="faq-question">Can I edit a GLB model or export the changes?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>The viewer includes focused scene adjustments such as object transforms, lighting, viewport shading and basic material appearance controls, plus export of an edited GLB copy. It is not a full modelling suite. The website demo exposes a subset of the fuller Windows desktop editor.</p></div>
+            <div class="faq-answer"><p>The viewer includes focused scene adjustments such as undoable transforms, visibility, rename, hierarchy duplicate/delete/reparent, animation playback and supported PBR material edits. The Windows desktop workflow also imports OBJ/STL and exports GLB, OBJ and binary STL copies; GLB export can use optional lossless Meshopt compression. It is not a full modelling suite, and the website demo exposes a subset of the fuller Windows desktop editor.</p></div>
           </details>
           <details class="faq-item" data-faq-category="Editing & export">
             <summary><span class="faq-number">10</span><span class="faq-question">Is GLB Viewer a replacement for Blender?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
@@ -304,7 +304,7 @@
           </details>
           <details class="faq-item" data-faq-category="AI agents & MCP">
             <summary><span class="faq-number">15</span><span class="faq-question">Does GLB Viewer support MCP or AI agents?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
-            <div class="faq-answer"><p>Yes. The Windows desktop viewer includes a local stdio MCP server and an optional Streamable HTTP adapter for compatible AI clients. The HTTP adapter is off by default, binds to loopback, and requires a strong bearer token. Remote access should use a private authenticated HTTPS tunnel; GLB Viewer does not provide a centrally hosted public MCP endpoint. Agents can inspect scene statistics and object details, request a viewport screenshot, and change view-only controls. Screenshots are returned only when explicitly requested. Changes to model data, undo/redo and exports require approval in the viewer.</p></div>
+            <div class="faq-answer"><p>Yes. The Windows desktop viewer exposes 20 local MCP tools through stdio and an optional Streamable HTTP adapter. Agents can inspect scene objects, materials and animations; request viewport screenshots; control playback; and change view-only controls. Model transforms, visibility, rename, PBR material edits, duplicate/delete, undo/redo and GLB export require explicit viewer approval. Export supports optional Meshopt compression. The HTTP adapter is off by default, binds to loopback, and requires a strong bearer token. GLB Viewer does not provide a hosted public MCP endpoint.</p></div>
           </details>
           <details class="faq-item" data-faq-category="Performance & troubleshooting">
             <summary><span class="faq-number">16</span><span class="faq-question">Does adaptive rendering require NativeRelay?</span><span class="faq-toggle" aria-hidden="true"></span></summary>
