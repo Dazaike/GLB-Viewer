@@ -58,6 +58,7 @@ test('all compressed decoder and transcoder dependencies are packaged locally', 
     assert.ok(statSync(file).size > 1000, 'bundled dependency is unexpectedly small: ' + asset);
     assert.ok(updater.includes("'" + asset + "'"), 'updater does not stage: ' + asset);
     assert.match(installer, /Source: "\.\.\\three\\\*"/);
+  assert.match(installer, /THIRD_PARTY_NOTICES\.md/, 'third-party license notices must ship with the desktop installer');
   }
 });
 
