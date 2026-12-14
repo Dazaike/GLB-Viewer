@@ -23,7 +23,7 @@
       document.body.appendChild(notice);
     }
     notice.textContent = 'Viewer tools could not finish initializing. ' + message + ' Check %LOCALAPPDATA%\\GLBViewer\\launcher.log for missing or failed local assets.';
-    console.error('[GLB Viewer bootstrap]', message, { filename: window.__GLB_VIEWER_LAST_ERROR__ || null });
+    console.error('[GLB Viewer bootstrap]', message, window.__GLB_VIEWER_LAST_ERROR__ || null);
   }
   window.addEventListener('error', event => {
     const target = event.target;
@@ -37,9 +37,17 @@
       return;
     }
     if (event.error) {
-      window.__GLB_VIEWER_LAST_ERROR__ = event.filename || '';
-      showBootstrapFailure((event.error.message || 'An application startup error occurred.') +
-        (event.filename ? ' (' + event.filename + ')' : ''));
+      const location = {
+        filename: event.filename || '',
+        line: Number.isFinite(event.lineno) ? event.lineno : 0,
+        column: Number.isFinite(event.colno) ? event.colno : 0,
+        stack: event.error.stack || ''
+      };
+      window.__GLB_VIEWER_LAST_ERROR__ = location;
+      const sourceLocation = location.filename
+        ? ' (' + location.filename + (location.line ? ':' + location.line + ':' + location.column : '') + ')'
+        : '';
+      showBootstrapFailure((event.error.message || 'An application startup error occurred.') + sourceLocation);
     }
   }, true);
   window.addEventListener('unhandledrejection', event => {
