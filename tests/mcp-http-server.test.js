@@ -54,8 +54,9 @@ test('Streamable HTTP MCP requires a token and serves MCP initialize/tools/list'
       method: 'POST', headers,
       body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '2025-11-25' } })
     });
-    assert.equal(initialized.status, 200);
-    const init = await initialized.json();
+    const initBody = await initialized.text();
+    assert.equal(initialized.status, 200, initBody);
+    const init = JSON.parse(initBody);
     assert.equal(init.result.serverInfo.name, 'glb-viewer');
 
     const listed = await fetch(endpoint, {
@@ -126,7 +127,8 @@ test('concurrent HTTP clients may reuse JSON-RPC IDs without response collisions
       })
     });
     const responses = await Promise.all([request(), request()]);
-    assert.deepEqual(responses.map(response => response.status), [200, 200]);
+    const responseBodies = await Promise.all(responses.map(response => response.text()));
+    assert.deepEqual(responses.map(response => response.status), [200, 200], responseBodies.join(' | '));
     const payloads = await Promise.all(responses.map(response => response.json()));
     assert.deepEqual(payloads.map(payload => payload.id), [
       'same-client-local-id',
