@@ -264,7 +264,7 @@ test('post-export Meshopt GLB transformation awaits compression, rebuilds the co
     extension.mode, extension.filter
   );
   assert.deepEqual(decoded, source);
-  const report = await validateBytes(result.buffer, {
+  const report = await validateBytes(new Uint8Array(result.buffer), {
     format: 'glb', uri: 'meshopt-post-export.glb', writeTimestamp: false
   });
   assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages, null, 2));
