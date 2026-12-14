@@ -84,6 +84,13 @@ jobs:
           "tag=v$version" >> $env:GITHUB_OUTPUT
       - name: Validate browser demo tools
         run: node tests/test-demo-tools.js
+      - name: Validate updater PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/update-viewer.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Format-List | Out-String | Write-Error }
       - name: Test authenticated Streamable HTTP MCP transport
         run: node tests/mcp-http-server.test.js
       - name: Test local MCP tool manifest and approval boundaries
