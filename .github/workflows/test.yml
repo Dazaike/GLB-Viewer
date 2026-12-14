@@ -31,7 +31,21 @@ jobs:
         run: |
           $commit = $env:GITHUB_SHA
           $timestamp = (git show -s --format=%ct $commit).Trim()
-          if ($timestamp -notmatch '^[0-9]+
+          if ($timestamp -notmatch '^[0-9]+$') { throw 'Could not resolve test build timestamp.' }
+          $buildInfo = $commit + [Environment]::NewLine + $timestamp + [Environment]::NewLine
+          [System.IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'build-info.txt'), $buildInfo, [System.Text.Encoding]::ASCII)
+
+      - name: Validate updater PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/update-viewer.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Format-List | Out-String | Write-Error }
+
+      - name: Build Windows launcher
+        run: rustc launcher.rs -o launcher.exe
+
       - name: Test launcher HTTP server
         run: node tests/test-launcher.js
 
