@@ -163,11 +163,46 @@ export class SceneStore {
     if (oldParent === newParent && Number.isInteger(index) && index >= 0 && index === oldIndex) {
       return { object, oldParent, oldIndex, newParent, newIndex: oldIndex };
     }
-    oldParent.remove(object);
+    // Three.js Object3D.attach() preserves the object's world transform while
+    // changing its parent. A plain remove/add silently changes its world-space
+    // position, rotation and scale, which is surprising in an editor hierarchy.
+    const canPreserveWorld = typeof newParent.attach === 'function' &&
+      typeof object.updateWorldMatrix === 'function';
+    if (canPreserveWorld) {
+      object.updateWorldMatrix(true, false);
+      newParent.updateWorldMatrix(true, false);
+    }
+
     try {
-      this.insertChild(newParent, object, index);
+      if (canPreserveWorld) {
+        newParent.attach(object);
+        if (Number.isInteger(index) && index >= 0) {
+          const current = newParent.children.indexOf(object);
+          if (current !== -1) {
+            newParent.children.splice(current, 1);
+            newParent.children.splice(Math.min(index, newParent.children.length), 0, object);
+          }
+        }
+      } else {
+        oldParent.remove(object);
+        this.insertChild(newParent, object, index);
+      }
     } catch (error) {
-      this.insertChild(oldParent, object, oldIndex);
+      // Restore both the old parent and its exact sibling position if the
+      // destination rejects the operation. Use attach where available so a
+      // failed move does not compound transform changes during rollback.
+      if (object.parent !== oldParent) {
+        if (typeof oldParent.attach === 'function' && typeof object.updateWorldMatrix === 'function') {
+          oldParent.attach(object);
+        } else {
+          this.insertChild(oldParent, object, oldIndex);
+        }
+      }
+      const restoredIndex = this.getChildIndex(object);
+      if (restoredIndex !== -1 && restoredIndex !== oldIndex) {
+        oldParent.children.splice(restoredIndex, 1);
+        oldParent.children.splice(Math.min(oldIndex, oldParent.children.length), 0, object);
+      }
       throw error;
     }
     const newIndex = this.getChildIndex(object);
