@@ -48,6 +48,7 @@ try {
   await page.goto(`http://127.0.0.1:${address.port}/tests/browser/scene-editor-smoke.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
     () => ['passed', 'failed'].includes(document.body.dataset.testStatus),
+    null,
     { timeout: 120000 }
   );
   const results = await page.locator('#results li').allTextContents();
