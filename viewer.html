@@ -95,6 +95,9 @@
   #object-list { display:flex; flex-direction:column; gap:4px; max-height:36vh; overflow:auto; }
   .scene-row { display:flex; align-items:center; gap:5px; min-width:0; padding:4px; border-radius:6px; }
   .scene-row.selected { background:rgba(104,164,255,.16); outline:1px solid rgba(104,164,255,.38); }
+  .scene-row.dragging { opacity:.42; }
+  .scene-row.drop-target { outline:1px dashed #e59b52; background:rgba(229,155,82,.12); }
+  #object-list.root-drop-target { outline:1px dashed #e59b52; outline-offset:3px; }
   .scene-row .object-select { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; border:0; background:transparent; color:inherit; padding:5px; cursor:pointer; }
   .scene-row .visibility-toggle { flex:0 0 auto; padding:5px 7px; }
   #selected-name { color:#c2c8d1; overflow-wrap:anywhere; margin-bottom:10px; }
@@ -350,7 +353,7 @@ import { detectModelFormat } from './src/core/ModelFormatSupport.js';
 import { AnimationPlayback } from './src/core/AnimationPlayback.js';
 import { SceneStore } from './src/core/SceneStore.js';
 import { CommandHistory } from './src/core/CommandHistory.js';
-import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, AddObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
+import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, AddObjectCommand, ReparentObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
 import { EditorStateStore } from './src/editor/EditorStateStore.js';
 import { ToolRegistry } from './src/editor/ToolRegistry.js';
 import { WorkspaceManager } from './src/editor/WorkspaceManager.js';
@@ -1846,6 +1849,23 @@ function loadModelFromFile(file, relatedFiles) {
   loadModelFromUrl(url, file.name, file.size, file);
 }
 
+function reparentSceneObject(objectId,parentId) {
+  const object=sceneStore.getObject(objectId);
+  const parent=sceneStore.getObject(parentId);
+  if(!object||!parent||object===currentModel||object.userData?.editorHelper||parent.userData?.editorHelper) {
+    throw new Error('Choose a valid scene object and destination.');
+  }
+  if(lockedObjectIds.has(object.uuid)||lockedObjectIds.has(parent.uuid)) {
+    throw new Error('Unlock the source and destination objects before moving them.');
+  }
+  if(object.parent===parent)return false;
+  commandHistory.execute(new ReparentObjectCommand(sceneStore,object.uuid,parent.uuid,-1));
+  selectedIds=new Set([object.uuid]);
+  selectObject(object);
+  markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();syncMaterialControls();
+  return true;
+}
+
 function refreshObjectList() {
   const list = document.getElementById('object-list');
   list.replaceChildren();
@@ -1864,6 +1884,33 @@ function refreshObjectList() {
       row.dataset.objectId = object.uuid;
       row.dataset.objectName = (object.name || object.type || 'Object').toLowerCase();
       row.style.paddingLeft = (4 + depth * 14) + 'px';
+      row.draggable = !lockedObjectIds.has(object.uuid);
+      row.title = 'Drag onto another object to nest it. Drop on blank space to move it to the model root.';
+      row.addEventListener('dragstart',event=>{
+        if(!row.draggable||!event.dataTransfer){event.preventDefault();return;}
+        event.dataTransfer.effectAllowed='move';
+        event.dataTransfer.setData('text/plain',object.uuid);
+        row.classList.add('dragging');
+      });
+      row.addEventListener('dragend',()=>{
+        row.classList.remove('dragging');
+        document.querySelectorAll('.scene-row.drop-target').forEach(item=>item.classList.remove('drop-target'));
+        list.classList.remove('root-drop-target');
+      });
+      row.addEventListener('dragover',event=>{
+        if(!event.dataTransfer||!event.dataTransfer.types.includes('text/plain')||lockedObjectIds.has(object.uuid))return;
+        event.preventDefault();event.dataTransfer.dropEffect='move';row.classList.add('drop-target');
+      });
+      row.addEventListener('dragleave',event=>{
+        if(!row.contains(event.relatedTarget))row.classList.remove('drop-target');
+      });
+      row.addEventListener('drop',event=>{
+        event.preventDefault();event.stopPropagation();row.classList.remove('drop-target');
+        const sourceId=event.dataTransfer?.getData('text/plain');
+        if(!sourceId||sourceId===object.uuid)return;
+        try{reparentSceneObject(sourceId,object.uuid);}
+        catch(error){window.alert(error.message||'Could not move this object.');}
+      });
       if (selectedIds.has(object.uuid) || sceneStore.getSelection() === object) row.classList.add('selected');
       const selectButton = document.createElement('button');
       selectButton.type = 'button'; selectButton.className = 'object-select';
@@ -1890,6 +1937,21 @@ function refreshObjectList() {
     });
   };
   appendTree(currentModel);
+  list.ondragover=event=>{
+    if(event.target.closest?.('.scene-row')||!event.dataTransfer?.types.includes('text/plain'))return;
+    event.preventDefault();event.dataTransfer.dropEffect='move';list.classList.add('root-drop-target');
+  };
+  list.ondragleave=event=>{
+    if(event.target===list||!list.contains(event.relatedTarget))list.classList.remove('root-drop-target');
+  };
+  list.ondrop=event=>{
+    if(event.target.closest?.('.scene-row'))return;
+    event.preventDefault();list.classList.remove('root-drop-target');
+    const sourceId=event.dataTransfer?.getData('text/plain');
+    if(!sourceId||sourceId===currentModel.uuid)return;
+    try{reparentSceneObject(sourceId,currentModel.uuid);}
+    catch(error){window.alert(error.message||'Could not move this object.');}
+  };
 }
 
 function selectObject(object, keepMulti = false) {
