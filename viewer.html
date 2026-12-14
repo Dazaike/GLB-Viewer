@@ -2419,9 +2419,7 @@ window.glbViewerAgent = Object.freeze({
   exportGlbCopy(compression='none') {
     if(!currentModel)throw new Error('No model is loaded.');
     if(!['none','meshopt'].includes(compression))throw new TypeError('compression must be none or meshopt.');
-    document.getElementById('glb-compression').value=compression;
-    document.getElementById('export-glb-btn').click();
-    return {started:true,compression,filenameHint:'edited GLB copy'};
+    return runGlbExport(compression,{throwOnError:true});
   }
 });
 
@@ -2498,7 +2496,7 @@ window.glbViewerAgent = Object.freeze({
         case 'rename_scene_object': result=window.glbViewerAgent.renameSceneObject(args.object_id,args.name); break;
         case 'undo_last_change': result=window.glbViewerAgent.undoLastChange(); break;
         case 'redo_last_change': result=window.glbViewerAgent.redoLastChange(); break;
-        case 'export_glb_copy': result=window.glbViewerAgent.exportGlbCopy(args.compression); break;
+        case 'export_glb_copy': result=await window.glbViewerAgent.exportGlbCopy(args.compression); break;
         default: throw new Error('Unsupported MCP tool.');
       }
       await sendResult(requestId,{ok:true,result});
@@ -2559,11 +2557,21 @@ window.addEventListener('keydown', (event) => {
   else applyHistoryAction('undo');
 });
 
-document.getElementById('export-glb-btn').addEventListener('click', async () => {
-  if (!currentModel) { window.alert('Open a model before exporting.'); return; }
+async function runGlbExport(compressionOverride = null, { throwOnError = false } = {}) {
+  if (!currentModel) {
+    const error = new Error('Open a model before exporting.');
+    if (throwOnError) throw error;
+    window.alert(error.message);
+    return false;
+  }
   const exportButton = document.getElementById('export-glb-btn');
   const compressionSelect = document.getElementById('glb-compression');
-  if (exportButton.disabled) return;
+  if (exportButton.disabled) {
+    const error = new Error('A GLB export is already in progress.');
+    if (throwOnError) throw error;
+    return false;
+  }
+  if (compressionOverride !== null) compressionSelect.value = compressionOverride;
   exportButton.disabled = true;
   compressionSelect.disabled = true;
   const exportRevision = dirtyRevision;
@@ -2620,12 +2628,24 @@ document.getElementById('export-glb-btn').addEventListener('click', async () => 
         console.info('Meshopt reduced the exported binary by ' + percent + '%.');
       }
     }
+    return {
+      downloadTriggered: true,
+      filename: link.download,
+      compression,
+      compressionStats
+    };
   } catch (error) {
     console.error(error);
+    if (throwOnError) throw error;
     window.alert('GLB export failed. The original model has not been changed. See the developer console for details.');
+    return false;
   } finally {
     restoreDisplayMode();
   }
+}
+
+document.getElementById('export-glb-btn').addEventListener('click', () => {
+  void runGlbExport();
 });
 
 async function exportMeshFormat(format) {
