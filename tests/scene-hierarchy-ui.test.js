@@ -10,4 +10,7 @@ test('scene hierarchy supports drag-and-drop reparenting with undoable commands'
   assert.match(viewer, /list\.ondrop=event/);
   assert.match(viewer, /root-drop-target/);
   assert.match(viewer, /row\.classList\.add\('drop-target'\)/);
+  assert.match(viewer, /className='duplicate-object'/);
+  assert.match(viewer, /className='delete-object'/);
+  assert.match(viewer, /window\.confirm\('Delete '/);
 });

@@ -228,7 +228,7 @@
       </section>
       <section class="workspace-view" data-view="objects" hidden>
         <h3>Hierarchy</h3><div id="outliner-actions"><button id="rename-object-btn" type="button">Rename</button><button id="duplicate-object-btn" type="button">Duplicate</button><button id="delete-object-btn" type="button">Delete</button></div><input id="outliner-search" type="search" placeholder="Filter objects…" aria-label="Filter objects" style="width:100%;padding:8px;margin-bottom:8px"><div id="object-list"><span id="empty-scene">Open a model to inspect its objects.</span></div>
-        <p id="scene-hint">Select an object in the list or click it directly in the viewport.</p>
+        <p id="scene-hint">Select an object, use Dup/Del for undoable hierarchy edits, or drag a row onto another object to reparent it.</p>
       </section>
       <section class="workspace-view" data-view="transform" hidden>
         <h3>Transform</h3>
@@ -1932,7 +1932,25 @@ function refreshObjectList() {
       const lock = document.createElement('button');
       lock.type='button'; lock.textContent=lockedObjectIds.has(object.uuid)?'Locked':'Lock';
       lock.addEventListener('click',()=>{if(lockedObjectIds.has(object.uuid))lockedObjectIds.delete(object.uuid);else{lockedObjectIds.add(object.uuid);selectedIds.delete(object.uuid);}selectObject(sceneStore.getSelection(),true);refreshObjectList();});
-      row.append(selectButton,rename,visibility,lock); list.appendChild(row);
+      const duplicateButton=document.createElement('button');
+      duplicateButton.type='button';duplicateButton.className='duplicate-object';
+      duplicateButton.textContent='Dup';duplicateButton.title='Duplicate object';
+      duplicateButton.setAttribute('aria-label','Duplicate '+(object.name||'object'));
+      duplicateButton.addEventListener('click',()=>{
+        try{window.glbViewerAgent.duplicateSceneObject(object.uuid);}
+        catch(error){window.alert(error.message||'Could not duplicate this object.');}
+      });
+      const deleteButton=document.createElement('button');
+      deleteButton.type='button';deleteButton.className='delete-object';
+      deleteButton.textContent='Del';deleteButton.title='Delete object (undoable)';
+      deleteButton.setAttribute('aria-label','Delete '+(object.name||'object'));
+      deleteButton.addEventListener('click',()=>{
+        const label=object.name||object.type||'this object';
+        if(!window.confirm('Delete '+label+'? You can undo this action.'))return;
+        try{window.glbViewerAgent.deleteSceneObject(object.uuid);}
+        catch(error){window.alert(error.message||'Could not delete this object.');}
+      });
+      row.append(selectButton,rename,duplicateButton,deleteButton,visibility,lock); list.appendChild(row);
       appendTree(object, depth + 1);
     });
   };

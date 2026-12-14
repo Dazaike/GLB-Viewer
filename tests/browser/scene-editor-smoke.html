@@ -41,6 +41,27 @@
       }
     }
 
+    async function reportAsync(name, operation) {
+      const row = document.createElement('li');
+      row.textContent = name + ' …';
+      results.append(row);
+      try {
+        await operation();
+        row.textContent = name + ' — PASS';
+        row.className = 'pass';
+      } catch (error) {
+        row.textContent = name + ' — FAIL: ' + error.message;
+        row.className = 'fail';
+        throw error;
+      }
+    }
+
+    function countObjects(root) {
+      let count = 0;
+      root.traverse(() => count++);
+      return count;
+    }
+
     function waitForViewer() {
       return new Promise((resolve, reject) => {
         const started = Date.now();
@@ -115,9 +136,86 @@
         if (object.visible !== before) throw new Error('Ctrl+Z did not undo visibility.');
       });
 
+      await reportAsync('Duplicate, drag/drop reparent and delete are undoable', async () => {
+        const originalRow = doc.querySelector('.scene-row');
+        const originalId = originalRow?.dataset.objectId;
+        const original = api.sceneStore.getObject(originalId);
+        if (!original) throw new Error('Could not resolve the first scene object.');
+        const countBefore = countObjects(api.currentModel);
+        let subtreeSize = 0;
+        original.traverse(() => subtreeSize++);
+        originalRow.querySelector('.duplicate-object').click();
+        const duplicate = api.sceneStore.getSelection();
+        if (!duplicate || duplicate === original) throw new Error('Duplicate action did not select a copy.');
+        const duplicateId = duplicate.uuid;
+        if (countObjects(api.currentModel) !== countBefore + subtreeSize) throw new Error('Duplicate did not copy the full object subtree.');
+        const oldParent = original.parent;
+        const sourceRow = doc.querySelector('.scene-row[data-object-id="' + originalId + '"]');
+        const targetRow = doc.querySelector('.scene-row[data-object-id="' + duplicateId + '"]');
+        if (!sourceRow || !targetRow) throw new Error('Duplicate hierarchy rows were not refreshed.');
+        const transfer = new win.DataTransfer();
+        sourceRow.dispatchEvent(new win.DragEvent('dragstart', { bubbles: true, dataTransfer: transfer }));
+        targetRow.dispatchEvent(new win.DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+        targetRow.dispatchEvent(new win.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+        if (original.parent !== duplicate) throw new Error('Dropping a row did not reparent the object.');
+        api.applyHistoryAction('undo');
+        if (original.parent !== oldParent) throw new Error('Undo did not restore the original parent.');
+        const refreshedDuplicateRow = doc.querySelector('.scene-row[data-object-id="' + duplicateId + '"]');
+        if (!refreshedDuplicateRow) throw new Error('Duplicate row disappeared before delete test.');
+        const confirm = win.confirm;
+        win.confirm = () => true;
+        try { refreshedDuplicateRow.querySelector('.delete-object').click(); }
+        finally { win.confirm = confirm; }
+        if (api.sceneStore.getObject(duplicateId)) throw new Error('Delete action did not remove the duplicate.');
+        api.applyHistoryAction('undo');
+        if (!api.sceneStore.getObject(duplicateId)) throw new Error('Undo did not restore the deleted duplicate.');
+        api.applyHistoryAction('undo');
+        if (api.sceneStore.getObject(duplicateId)) throw new Error('Undo did not remove the original duplicate command.');
+        if (countObjects(api.currentModel) !== countBefore) throw new Error('Hierarchy operations did not return the scene to its original state.');
+      });
+
+      await reportAsync('Meshopt GLB export uses the worker and writes the required extension', async () => {
+        const select = doc.getElementById('glb-compression');
+        const originalCompression = select.value;
+        const originalCreateElement = doc.createElement.bind(doc);
+        const originalAlert = win.alert;
+        let downloadUrl = null;
+        let alertMessage = null;
+        doc.createElement = tag => {
+          const element = originalCreateElement(tag);
+          if (tag.toLowerCase() === 'a') {
+            element.click = () => {
+              if (element.download?.endsWith('.glb')) downloadUrl = element.href;
+            };
+          }
+          return element;
+        };
+        win.alert = message => { alertMessage = String(message); };
+        try {
+          select.value = 'meshopt';
+          doc.getElementById('export-glb-btn').click();
+          const started = Date.now();
+          while (!downloadUrl && Date.now() - started < 30000) await new Promise(resolve => setTimeout(resolve, 100));
+        } finally {
+          doc.createElement = originalCreateElement;
+          win.alert = originalAlert;
+          select.value = originalCompression;
+        }
+        if (!downloadUrl) throw new Error(alertMessage || 'Meshopt export did not trigger a GLB download.');
+        const bytes = new Uint8Array(await win.fetch(downloadUrl).then(response => response.arrayBuffer()));
+        const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        if (header.getUint32(0, true) !== 0x46546c67) throw new Error('Export did not produce a GLB container.');
+        const jsonLength = header.getUint32(12, true);
+        const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)).trim());
+        if (!json.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('The GLB did not declare required Meshopt compression.');
+        if (!(json.bufferViews || []).some(view => view.extensions?.EXT_meshopt_compression)) throw new Error('No compressed buffer views were written.');
+      });
+
       status.textContent = 'Completed. These checks ran in the browser against the embedded viewer.';
+      document.body.dataset.testStatus = 'passed';
     } catch (error) {
       status.textContent = 'Smoke tests stopped: ' + error.message;
+      document.body.dataset.testStatus = 'failed';
       const row = document.createElement('li');
       row.className = 'fail';
       row.textContent = 'Setup — FAIL: ' + error.message;
