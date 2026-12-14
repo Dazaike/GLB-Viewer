@@ -93,7 +93,12 @@ jobs:
         run: |
           $commit = $env:GITHUB_SHA
           $timestamp = (git show -s --format=%ct $commit).Trim()
-          if ($timestamp -notmatch '^\d+      - name: Test Windows launcher lifecycle and Open With behavior
+          if ($timestamp -notmatch '^[0-9]+$') { throw 'Could not resolve installed build timestamp.' }
+          $buildInfo = $commit + [Environment]::NewLine + $timestamp + [Environment]::NewLine
+          [System.IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'build-info.txt'), $buildInfo, [System.Text.Encoding]::ASCII)
+      - name: Build Windows launcher
+        run: rustc launcher.rs -O -o launcher.exe
+      - name: Test Windows launcher lifecycle and Open With behavior
         run: node tests/test-launcher.js
       - name: Install Playwright Chromium for browser smoke tests
         shell: pwsh
