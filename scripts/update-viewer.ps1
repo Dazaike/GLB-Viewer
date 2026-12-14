@@ -89,7 +89,7 @@ try {
   }
 
   if ($installedCommit -eq $commitSha) {
-    Write-UpdateLog "Cached viewer bundle $commitSha is missing its version marker; rebuilding it before activation."
+    Write-UpdateLog "Cached viewer bundle $commitSha is missing or has an invalid version marker; rebuilding it before activation."
   } else {
     Write-UpdateLog "Update available: $installedCommit -> $commitSha."
   }
@@ -201,154 +201,8 @@ try {
     }
 
     [System.IO.File]::WriteAllText((Join-Path $validatorRoot 'package.json'), '{"type":"commonjs"}')
-    # The launcher rejects update bundles created by older installers that have no matching marker.
+    # The launcher only trusts update bundles at least as new as the installed build.
     [System.IO.File]::WriteAllText((Join-Path $stageRoot 'bundle-version.txt'), "$commitSha`n$commitTimestamp`n", [System.Text.Encoding]::ASCII)
-
-    if (Test-Path -LiteralPath $bundleRoot) { Remove-Item -LiteralPath $bundleRoot -Recurse -Force }
-    Move-Item -LiteralPath $stageRoot -Destination $bundleRoot
-    $pointerTemp = Join-Path $UpdateRoot ('active-' + [guid]::NewGuid().ToString('N') + '.tmp')
-    [System.IO.File]::WriteAllText($pointerTemp, $commitSha, [System.Text.Encoding]::ASCII)
-    Move-Item -LiteralPath $pointerTemp -Destination $ActivePath -Force
-    Write-UpdateLog "Activated viewer bundle $commitSha after downloading all $($assets.Count) assets in $([int]$UpdateClock.Elapsed.TotalSeconds)s."
-  } finally {
-    if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
-  }
-} catch {
-  Write-UpdateLog "Update skipped; keeping installed viewer. $($_.Exception.Message)"
-  exit 0
-} finally {
-  if ($HasUpdateMutex) { $UpdateMutex.ReleaseMutex() }
-  $UpdateMutex.Dispose()
-}
-) { throw 'GitHub returned an invalid commit SHA.' }
-  $commitTimestamp = [DateTimeOffset]::Parse([string]$commit.commit.committer.date).ToUnixTimeSeconds()
-  $installedCommit = ''
-  if (Test-Path -LiteralPath $ActivePath) { $installedCommit = (Get-Content -LiteralPath $ActivePath -Raw).Trim() }
-  $bundleRoot = Join-Path $UpdateRoot $commitSha
-  $bundleVersionPath = Join-Path $bundleRoot 'bundle-version.txt'
-  if ($installedCommit -eq $commitSha -and (Test-Path -LiteralPath $bundleRoot) -and (Test-Path -LiteralPath $bundleVersionPath)) {
-    $bundleVersion = (Get-Content -LiteralPath $bundleVersionPath -Raw).Trim()
-    if ($bundleVersion -eq $commitSha) {
-      Write-UpdateLog "Viewer bundle is already current and has a valid version marker ($commitSha)."
-      exit 0
-    }
-  }
-
-  if ($installedCommit -eq $commitSha) {
-    Write-UpdateLog "Cached viewer bundle $commitSha is missing its version marker; rebuilding it before activation."
-  } else {
-    Write-UpdateLog "Update available: $installedCommit -> $commitSha."
-  }
-  $assets = @(
-    'viewer.html',
-    'mcp-server.mjs',
-    'mcp-http-server.mjs',
-    'sample/ring.glb',
-    'src/editor/ViewerShell.js',
-    'src/editor/EditorStateStore.js',
-    'src/editor/ToolRegistry.js',
-    'src/editor/WorkspaceManager.js',
-    'src/editor/ViewportInteraction.js',
-    'src/editor/SceneRuntime.js',
-    'src/editor/CommandPalette.js',
-    'src/editor/OrbitPreview.js',
-    'src/editor/ViewportWorkspace.js',
-    'src/editor/MultiObjectTransform.js',
-    'src/editor/MaterialSlots.js',
-    'src/editor/ZoomLevel.js',
-    'three/examples/jsm/controls/OrbitControls.js',
-    'three/examples/jsm/controls/TransformControls.js',
-    'three/examples/jsm/environments/RoomEnvironment.js',
-    'three/examples/jsm/loaders/RGBELoader.js',
-    'three/examples/jsm/loaders/GLTFLoader.js',
-    'three/examples/jsm/loaders/OBJLoader.js',
-    'three/examples/jsm/loaders/MTLLoader.js',
-    'three/examples/jsm/loaders/STLLoader.js',
-    'three/examples/jsm/loaders/DRACOLoader.js',
-    'three/examples/jsm/loaders/KTX2Loader.js',
-    'three/examples/jsm/libs/meshopt_decoder.module.js',
-    'three/examples/jsm/libs/meshopt_encoder.module.js',
-    'three/examples/jsm/libs/ktx-parse.module.js',
-    'three/examples/jsm/libs/zstddec.module.js',
-    'three/examples/jsm/utils/WorkerPool.js',
-    'three/examples/jsm/math/ColorSpaces.js',
-    'three/examples/jsm/libs/draco/gltf/draco_decoder.js',
-    'three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js',
-    'three/examples/jsm/libs/draco/gltf/draco_decoder.wasm',
-    'three/examples/jsm/libs/basis/basis_transcoder.js',
-    'three/examples/jsm/libs/basis/basis_transcoder.wasm',
-    'three/examples/jsm/utils/BufferGeometryUtils.js',
-    'three/examples/jsm/exporters/GLTFExporter.js',
-    'three/examples/jsm/exporters/OBJExporter.js',
-    'three/examples/jsm/exporters/STLExporter.js',
-    'src/core/ModelFormatSupport.js',
-    'src/core/ResourceDisposer.js',
-    'src/core/PerformanceMonitor.js',
-    'src/core/RenderLoopLifecycle.js',
-    'src/core/WebGLContextLifecycle.js',
-    'src/core/HardwareProviders.js',
-    'src/core/AdaptiveQualityPolicy.js',
-    'src/core/AdaptiveRendererController.js',
-    'src/core/SceneStore.js',
-    'src/core/CommandHistory.js',
-    'src/core/SceneCommands.js',
-    'src/core/ModelInspector.js',
-    'src/core/AnimationPlayback.js',
-    'src/core/EnvironmentManager.js',
-    'src/core/GltfValidation.js',
-    'src/core/MeshoptCompression.js',
-    'src/core/MeshoptCompressionWorker.js'
-  )
-
-  $validatorVersion = '2.0.0-dev.3.10'
-  $stageRoot = Join-Path $UpdateRoot ('.staging-' + [guid]::NewGuid().ToString('N'))
-  New-Item -ItemType Directory -Force -Path $stageRoot | Out-Null
-  try {
-    foreach ($asset in $assets) {
-      $destination = Join-Path $stageRoot $asset
-      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
-      $uri = "https://raw.githubusercontent.com/$Owner/$Repository/$commitSha/$asset"
-      Invoke-UpdateDownload -Uri $uri -Destination $destination -Asset $asset
-      $content = $null
-      if ($asset -notlike '*.glb' -and $asset -notlike '*.wasm') { $content = [System.IO.File]::ReadAllText($destination) }
-      if ($asset -eq 'viewer.html' -and ($content -notmatch '<!DOCTYPE html>' -or $content -notmatch 'GLB Viewer')) {
-        throw 'Downloaded viewer.html failed its content check.'
-      }
-      if ($asset.EndsWith('.js') -and $asset -ne 'src/editor/ViewerShell.js' -and $asset -notmatch '^three/examples/jsm/libs/(draco|basis)/' -and $content -notmatch 'export ') {
-        throw "Downloaded module failed its content check: $asset"
-      }
-    }
-
-    # Khronos' official validator is distributed as a compiled JS package.
-    # Pin the published version and stage it beside the viewer for offline use.
-    $validatorRoot = Join-Path $stageRoot 'gltf-validator'
-    New-Item -ItemType Directory -Force -Path $validatorRoot | Out-Null
-    foreach ($validatorAsset in @('module.mjs', 'gltf_validator.dart.js', 'LICENSE', 'NOTICES')) {
-      $destination = Join-Path $validatorRoot $validatorAsset
-      $downloaded = $false
-      foreach ($cdn in @('https://cdn.jsdelivr.net/npm', 'https://unpkg.com')) {
-        try {
-          $uri = "$cdn/gltf-validator@$validatorVersion/$validatorAsset"
-          Invoke-UpdateDownload -Uri $uri -Destination $destination -Asset "Khronos Validator $validatorAsset"
-          $downloaded = $true
-          break
-        } catch {
-          Write-UpdateLog "Validator CDN failed for $validatorAsset; trying fallback. $($_.Exception.Message)"
-        }
-      }
-      if (-not $downloaded) { throw "Could not download Khronos Validator asset: $validatorAsset" }
-      $content = [System.IO.File]::ReadAllText($destination)
-      if ($validatorAsset -eq 'module.mjs' -and $content -notmatch 'gltf_validator\.dart\.js') {
-        throw 'The Khronos Validator module entry point failed its content check.'
-      }
-      if ($validatorAsset -eq 'gltf_validator.dart.js' -and (Get-Item -LiteralPath $destination).Length -lt 200000) {
-        throw 'The Khronos Validator runtime is unexpectedly small.'
-      }
-    }
-
-    [System.IO.File]::WriteAllText((Join-Path $validatorRoot 'package.json'), '{"type":"commonjs"}')
-    # The launcher rejects update bundles created by older installers that have no matching marker.
-    [System.IO.File]::WriteAllText((Join-Path $stageRoot 'bundle-version.txt'), $commitSha, [System.Text.Encoding]::ASCII)
 
     if (Test-Path -LiteralPath $bundleRoot) { Remove-Item -LiteralPath $bundleRoot -Recurse -Force }
     Move-Item -LiteralPath $stageRoot -Destination $bundleRoot
