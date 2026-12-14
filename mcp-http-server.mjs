@@ -38,9 +38,14 @@ if (process.argv.includes('--self-test')) {
     throw new Error('Set GLB_VIEWER_MCP_TOKEN to a random secret of at least 32 characters.');
   }
 
-  const child = spawn(process.execPath, [MCP_SCRIPT], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [MCP_SCRIPT], { stdio: ['pipe', 'pipe', 'pipe'] });
   const pending = new Map();
   let stdoutBuffer = '';
+  let childStderr = '';
+  let childExitCode = null;
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', chunk => { childStderr = (childStderr + chunk).slice(-2000); });
+  child.on('error', error => { childExitCode = 'spawn-error'; for (const waiter of pending.values()) { clearTimeout(waiter.timer); waiter.reject(error); } pending.clear(); });
 
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', chunk => {
@@ -60,9 +65,10 @@ if (process.argv.includes('--self-test')) {
     }
   });
   child.on('exit', code => {
+    childExitCode = code;
     for (const waiter of pending.values()) {
       clearTimeout(waiter.timer);
-      waiter.reject(new Error('GLB Viewer MCP process exited (' + code + ').'));
+      waiter.reject(new Error('GLB Viewer MCP process exited (' + code + '). ' + childStderr));
     }
     pending.clear();
   });
@@ -88,11 +94,17 @@ if (process.argv.includes('--self-test')) {
         reject,
         timer
       });
+      if (childExitCode !== null || child.stdin.destroyed) {
+        clearTimeout(timer);
+        pending.delete(internalId);
+        reject(new Error('GLB Viewer MCP process input is closed (exit=' + childExitCode + '). ' + childStderr));
+        return;
+      }
       child.stdin.write(JSON.stringify(forwarded) + '\n', error => {
         if (!error) return;
         clearTimeout(timer);
         pending.delete(internalId);
-        reject(error);
+        reject(new Error(error.message + ' (MCP exit=' + childExitCode + '). ' + childStderr));
       });
     });
   }

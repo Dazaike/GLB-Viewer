@@ -110,6 +110,7 @@ try {
     'three/examples/jsm/loaders/DRACOLoader.js',
     'three/examples/jsm/loaders/KTX2Loader.js',
     'three/examples/jsm/libs/meshopt_decoder.module.js',
+    'three/examples/jsm/libs/meshopt_encoder.module.js',
     'three/examples/jsm/libs/ktx-parse.module.js',
     'three/examples/jsm/libs/zstddec.module.js',
     'three/examples/jsm/utils/WorkerPool.js',
@@ -137,7 +138,9 @@ try {
     'src/core/ModelInspector.js',
     'src/core/AnimationPlayback.js',
     'src/core/EnvironmentManager.js',
-    'src/core/GltfValidation.js'
+    'src/core/GltfValidation.js',
+    'src/core/MeshoptCompression.js',
+    'src/core/MeshoptCompressionWorker.js'
   )
 
   $validatorVersion = '2.0.0-dev.3.10'

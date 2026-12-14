@@ -26,7 +26,13 @@ Both transports connect to the running Windows viewer through a cryptographicall
 | rename_scene_object | Approval | Rename an object; undoable |
 | undo_last_change | Approval | Undo the last editor change |
 | redo_last_change | Approval | Redo the last undone editor change |
-| export_glb_copy | Approval | Export an edited GLB copy without overwriting the source |
+| export_glb_copy | Approval | Export an edited GLB copy without overwriting the source; choose `none` or `meshopt` compression |
+| control_animation | View-only | Select, play, pause, stop, seek and adjust clip speed/loop mode |
+| set_material_properties | Approval | Edit supported PBR material properties in a selected material slot; shared materials affect all users |
+| get_animation_summary | Read-only | List animation clips, durations, and track names |
+| list_materials | Read-only | List unique materials and core PBR/texture-slot properties |
+| duplicate_scene_object | Approval | Duplicate an object hierarchy; geometry/material resources are shared; undoable |
+| delete_scene_object | Approval | Remove an object hierarchy; undoable |
 
 ## Security and data boundaries
 

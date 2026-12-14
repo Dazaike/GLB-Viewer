@@ -172,7 +172,12 @@ function rawGet(port, requestTarget) {
         '/src/core/ModelInspector.js',
         '/src/core/SceneStore.js',
         '/src/core/CommandHistory.js',
-        '/src/core/SceneCommands.js'
+        '/src/core/SceneCommands.js',
+        '/src/core/MeshoptCompression.js',
+        '/src/core/MeshoptCompressionWorker.js',
+        '/three/examples/jsm/libs/meshopt_encoder.module.js',
+        '/three/examples/jsm/libs/meshopt_decoder.module.js',
+        '/THIRD_PARTY_NOTICES.md'
       ];
       const missingAssets = [];
       for (const asset of requiredAssets) {

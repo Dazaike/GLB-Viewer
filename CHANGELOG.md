@@ -1,3 +1,10 @@
+## [v1.1.0] — 2026-12-14
+
+- Adds OBJ and STL import to the Windows desktop viewer, including OBJ companion MTL parsing and local texture/resource mapping; adds OBJ and binary STL geometry export. GLB remains the common interchange target for richer material and animation data.
+- Adds opt-in, lossless Meshopt compression for eligible geometry, index and animation streams in GLB exports. The v0.18 encoder matches the bundled Three.js decoder, runs in a module worker, and retains uncompressed streams when they are not beneficial. Compressed output is decoded and checked with the Khronos glTF Validator.
+- Expands the local MCP toolset to 20 tools with animation/material inspection, playback control, PBR edits, compression-selectable export and approval-gated object duplication/deletion.
+- Adds scene hierarchy duplication, deletion and drag-and-drop reparenting through undoable scene commands.
+
 ## [v1.0.17] — 2026-12-12
 
 **Feature: NativeRelay-informed adaptive rendering, diagnostics and private MCP improvements**

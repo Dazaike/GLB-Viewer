@@ -1,6 +1,6 @@
 {
   "name": "GLB Viewer",
-  "version": "1.0.17",
+  "version": "1.1.0",
   "publisher": "VeloraTech",
   "website": "https://veloratech.github.io/GLB-Viewer/",
   "repository": "https://github.com/VeloraTech/GLB-Viewer",
@@ -10,10 +10,28 @@
   "formats": {
     "input": [
       ".glb",
+      ".gltf",
+      ".obj",
+      ".stl"
+    ],
+    "browserInput": [
+      ".glb",
       ".gltf"
     ],
+    "windowsDesktopInput": [
+      ".glb",
+      ".gltf",
+      ".obj",
+      ".stl"
+    ],
     "export": [
-      ".glb"
+      ".glb",
+      ".obj",
+      ".stl"
+    ],
+    "glbCompression": [
+      "none",
+      "meshopt"
     ]
   },
   "platforms": {
@@ -70,7 +88,11 @@
       "Windows Open With integration for .glb",
       "Start menu launcher",
       "Bundled viewer and Three.js runtime",
-      "Scene editing and GLB export",
+      "Undoable transforms, visibility, rename and hierarchy editing",
+      "Duplicate, delete and drag-and-drop reparenting",
+      "Animation playback and supported PBR material editing",
+      "GLB export with optional lossless Meshopt compression",
+      "Geometry-only OBJ and binary STL export",
       "Command search",
       "Diagnostics",
       "Undo and redo",
@@ -117,7 +139,13 @@
       "rename_scene_object",
       "undo_last_change",
       "redo_last_change",
-      "export_glb_copy"
+      "export_glb_copy",
+      "get_animation_summary",
+      "list_materials",
+      "duplicate_scene_object",
+      "delete_scene_object",
+      "control_animation",
+      "set_material_properties"
     ],
     "readOnlyByDefault": true,
     "mutationsRequireViewerConfirmation": true,

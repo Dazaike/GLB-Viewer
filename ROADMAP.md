@@ -26,10 +26,10 @@ The intention is to identify the small set of model-adjustment workflows people 
 
 ### V2 workstreams
 
-- **V2.0 — Core workspace and scene editing:** workspace foundations, scene state, selection, reversible commands, resource lifecycle, transforms, and editing interaction. Foundational pieces exist; this workstream still needs broader integration and validation.
-- **V2.1 — Animation workflow:** practical animation inspection and controls. Scope and completion criteria remain to be validated.
+- **V2.0 — Core workspace and scene editing:** workspace foundations, scene state, selection, reversible commands, resource lifecycle, transforms, duplication, deletion, and drag-and-drop hierarchy reparenting. The current v1.1.0 candidate implements and tests the core adjustment workflows; broader editor validation continues.
+- **V2.1 — Animation workflow:** animation clip/track inspection and playback controls (select, play, pause, stop, seek, speed and loop) are implemented in the current candidate. Deeper timeline editing remains future work.
 - **V2.2 — Physics and simulation exploration:** investigate whether any lightweight physics or simulation workflow is genuinely useful for the product. Not committed.
-- **V2.3 — Modeling and quick adjustments:** research focused operations that can be performed safely without turning the app into a full modeling suite. Not complete.
+- **V2.3 — Modeling and quick adjustments:** practical hierarchy operations, transforms, duplicate/delete, and supported PBR material edits are implemented. Advanced mesh sculpting/topology editing is explicitly out of scope for this focused editor.
 - **V2.4 — Plugin/runtime architecture:** investigate a safe, maintainable extension boundary and the cost of loading extensions. Not complete.
 - **V2.5 — Ecosystem and workflow polish:** evaluate reusable workflows, presets, interoperability, and distribution. Not complete.
 - **V2.x — Advanced capabilities:** future possibilities only; no fixed scope or delivery date.
@@ -49,7 +49,38 @@ The current Phase 4A implementation adds format interoperability to the full loc
 - Keep GLB export as the common conversion target when the source format is OBJ or STL.
 - Keep animation and richer glTF material data on the GLB/glTF path; OBJ/STL exports are geometry-only.
 
-This phase does not include compressed GLB export or expanded MCP/agent workflows. Those remain separate follow-on work.
+## Phase 4B — compressed GLB export
+
+The current v1.1.0 candidate adds:
+- Opt-in, lossless `EXT_meshopt_compression` export for eligible vertex attributes, triangle/index streams, and animation accessors.
+- An offline Meshopt v0.18 encoder matched to the bundled decoder, run in a module worker to avoid blocking the viewer UI.
+- Round-trip decoding and Khronos glTF Validator checks for generated compressed GLBs.
+
+Meshopt is the compressed export mode in this release. Draco and KTX2/Basis remain supported import/decode paths; compressed Draco/KTX2 export is not claimed.
+
+## Phase 4C — local MCP and agent workflows
+
+The current candidate expands the private local MCP surface to 20 tools:
+- Read-only scene, object, animation and material inspection, plus on-demand viewport screenshots.
+- View-only camera, shading, selection and animation playback controls.
+- Approval-gated transforms, visibility, rename, PBR material edits, duplicate/delete, undo/redo and GLB copy export with optional Meshopt compression.
+- The existing authenticated loopback bridge and optional loopback-only Streamable HTTP transport remain the security boundary. No public hosted MCP endpoint or arbitrary filesystem/shell tools are introduced.
+
+The browser demo remains a separate same-page API; this release does not claim that it is an MCP host.
+
+## Phase 4D — scoped V2 editor workflows
+
+The current candidate implements and tests a focused set of V2 editor workflows:
+- Undoable scene commands for transforms, visibility, rename, material edits, object duplication/deletion and hierarchy reparenting.
+- Drag-and-drop scene hierarchy editing with world-transform preservation for standard TRS hierarchies.
+- Animation clip inspection and playback controls.
+- Workspace/editor foundations, browser smoke coverage and Windows packaged-app validation.
+
+This does not complete all of V2. Timeline authoring, advanced mesh modeling, physics/simulation, plugin/runtime architecture and ecosystem workflows remain future work.
+
+## Physical-device acceptance gate
+
+The release candidate is intended to be merged and packaged as a Windows installer/EXE for the user's physical-device test. Only after that test passes should native-runtime research and cross-platform implementation begin, including macOS/Linux desktop builds and OS-level Open With/file association support. These are a separate architecture phase and are not part of v1.1.0.
 
 ## Lightweight native runtime research
 

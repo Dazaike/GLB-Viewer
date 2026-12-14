@@ -13,12 +13,13 @@ const manifest = spawnSync(process.execPath, [server, '--self-test'], { encoding
 assert.equal(manifest.status, 0, manifest.stderr);
 const parsed = JSON.parse(manifest.stdout);
 assert.equal(parsed.server, 'glb-viewer');
-assert.equal(parsed.toolCount, 14);
+assert.equal(parsed.toolCount, 20);
 assert.equal(new Set(parsed.tools).size, parsed.toolCount);
 for (const name of [
   'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot','select_scene_object',
   'set_camera_preset','set_shading_mode','set_object_transform','set_object_visibility',
-  'rename_scene_object','undo_last_change','redo_last_change','export_glb_copy'
+  'rename_scene_object','undo_last_change','redo_last_change','export_glb_copy',
+  'get_animation_summary','list_materials','duplicate_scene_object','delete_scene_object','control_animation','set_material_properties'
 ]) assert.ok(parsed.tools.includes(name), 'missing MCP tool: '+name);
 assert.match(source, /readline\.createInterface/);
 assert.match(source, /tools\/list/);
@@ -27,6 +28,7 @@ assert.match(source, /X-GLB-Agent-Token/);
 assert.match(source, /127\.0\.0\.1/);
 assert.match(source, /type:'image'/);
 assert.match(source, /capture_screenshot/);
+assert.match(source, /const deadline=Date\.now\(\)\+300000/, 'local export calls allow enough time for large compressed models');
 assert.doesNotMatch(source, /https?:\/\/[^'"]+\/mcp/);
 const protocol = spawnSync(process.execPath, [server], {
   encoding:'utf8',
@@ -37,19 +39,26 @@ assert.equal(protocol.status, 0, protocol.stderr);
 const messages=protocol.stdout.trim().split(/\r?\n/).map(line=>JSON.parse(line));
 assert.equal(messages[0].result.serverInfo.name,'glb-viewer');
 assert.equal(messages[0].result.capabilities.tools.listChanged,false);
-assert.equal(messages[1].result.tools.length,14);
+assert.equal(messages[1].result.tools.length,20);
 const viewerHtml=fs.readFileSync(path.join(root,'viewer.html'),'utf8');
+assert.match(viewerHtml,/id="duplicate-object-btn"/,'the scene hierarchy exposes object duplication');
+assert.match(viewerHtml,/duplicateSceneObject\(object\.uuid\)/,'the duplicate action uses the shared undoable agent operation');
+assert.match(viewerHtml,/deleteSceneObject\(object\.uuid\)/,'the delete action uses the shared undoable agent operation');
 const approvalSetMatch=viewerHtml.match(/const approvalFreeTools=new Set\(\[([\s\S]*?)\]\);/);
 assert.ok(approvalSetMatch,'viewer defines an explicit approval-free allowlist');
 const approvalFreeTools=[...approvalSetMatch[1].matchAll(/'([^']+)'/g)].map(match=>match[1]);
 assert.deepEqual(approvalFreeTools,[
   'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot',
-  'select_scene_object','set_camera_preset','set_shading_mode'
+  'get_animation_summary','list_materials','control_animation','select_scene_object','set_camera_preset','set_shading_mode'
 ]);
 for(const mutation of [
   'set_object_transform','set_object_visibility','rename_scene_object',
-  'undo_last_change','redo_last_change','export_glb_copy'
+  'undo_last_change','redo_last_change','export_glb_copy','duplicate_scene_object','delete_scene_object','set_material_properties'
 ]) assert.ok(!approvalFreeTools.includes(mutation),'model mutation/history/export must require viewer approval: '+mutation);
+assert.match(viewerHtml,/case 'export_glb_copy': result=await window\.glbViewerAgent\.exportGlbCopy\(args\.compression\); break;/,
+  'MCP export must await the actual viewer export before reporting completion');
+assert.match(viewerHtml,/return runGlbExport\(compression,\{throwOnError:true\}\)/,
+  'MCP export must propagate export failures instead of returning a started-only result');
 assert.match(viewerHtml,/if\(!approvalFreeTools\.has\(tool\)\)[\s\S]*?window\.confirm\(/,
   'every tool outside the read-only/view-only allowlist must pass through explicit viewer confirmation');
 

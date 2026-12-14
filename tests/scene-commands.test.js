@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Group, Mesh, BufferGeometry, MeshBasicMaterial } from '../three/build/three.module.js';
 import { SceneStore } from '../src/core/SceneStore.js';
 import { CommandHistory } from '../src/core/CommandHistory.js';
 import {
@@ -201,6 +202,51 @@ test('reparent command preserves hierarchy and exact sibling order across undo/r
   assert.deepEqual(left.children.map((node) => node.uuid), ['moving', 'sibling']);
   history.redo();
   assert.equal(moving.parent, right);
+});
+
+test('reparent command preserves world transform and sibling order across undo/redo', () => {
+  const root = new Group();
+  const left = new Group();
+  const right = new Group();
+  left.position.set(2, 1, -3);
+  left.rotation.set(0.2, 0.4, 0.1);
+  left.scale.setScalar(2);
+  right.position.set(-4, 3, 2);
+  right.rotation.set(-0.1, 0.25, 0.3);
+  right.scale.setScalar(0.5);
+  const moving = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
+  const sibling = new Group();
+  moving.position.set(1, 2, 3);
+  moving.rotation.set(0.3, -0.2, 0.15);
+  moving.scale.set(1.2, 0.9, 1.1);
+  root.add(left, right);
+  left.add(moving, sibling);
+  root.updateMatrixWorld(true);
+  const originalWorld = moving.matrixWorld.clone();
+  const store = new SceneStore(root);
+  const history = new CommandHistory();
+
+  history.execute(new ReparentObjectCommand(store, moving.uuid, right.uuid));
+  root.updateMatrixWorld(true);
+  originalWorld.elements.forEach((value, index) => {
+    assert.ok(Math.abs(moving.matrixWorld.elements[index] - value) < 1e-6, 'world matrix changed at element ' + index);
+  });
+  assert.equal(moving.parent, right);
+
+  history.undo();
+  root.updateMatrixWorld(true);
+  assert.equal(moving.parent, left);
+  originalWorld.elements.forEach((value, index) => {
+    assert.ok(Math.abs(moving.matrixWorld.elements[index] - value) < 1e-6, 'undo changed world matrix at element ' + index);
+  });
+  assert.deepEqual(left.children, [moving, sibling]);
+
+  history.redo();
+  root.updateMatrixWorld(true);
+  assert.equal(moving.parent, right);
+  originalWorld.elements.forEach((value, index) => {
+    assert.ok(Math.abs(moving.matrixWorld.elements[index] - value) < 1e-6, 'redo changed world matrix at element ' + index);
+  });
 });
 
 test('scene graph rejects cycles and unregistered destination parents', () => {

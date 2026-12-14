@@ -83,24 +83,32 @@ Configure the local MCP client with:
 
 The adapter requires a random bearer secret of at least 32 characters, validates Host and configured browser origins, compares tokens in constant time, limits request bodies and disables caching. It binds exclusively to loopback. Do not proxy, tunnel, port-forward or expose this endpoint to another device or the public internet.
 
-## Available tools
+## Available tools (20)
 
-- `get_viewer_status`
-- `get_scene_summary`
-- `list_scene_objects`
-- `get_object_details`
-- `capture_screenshot`
-- `select_scene_object`
-- `set_camera_preset`
-- `set_shading_mode`
-- `set_object_transform`
-- `set_object_visibility`
-- `rename_scene_object`
-- `undo_last_change`
-- `redo_last_change`
-- `export_glb_copy`
+| Tool | Permission | Purpose |
+|---|---|---|
+| `get_viewer_status` | Read-only | Check viewer and model state |
+| `get_scene_summary` | Read-only | Aggregate geometry and material counts |
+| `list_scene_objects` | Read-only | Inspect the scene hierarchy |
+| `get_object_details` | Read-only | Inspect an object's transform, geometry and material properties |
+| `capture_screenshot` | Read-only | Return a bounded viewport screenshot on explicit request |
+| `get_animation_summary` | Read-only | List clips, durations and track names |
+| `list_materials` | Read-only | Inspect unique materials and texture slots |
+| `select_scene_object` | View-only | Select an object |
+| `set_camera_preset` | View-only | Change the camera preset |
+| `set_shading_mode` | View-only | Change viewport shading |
+| `control_animation` | View-only | Select, play, pause, stop, seek and adjust playback |
+| `set_object_transform` | Approval | Change position, rotation or scale; undoable |
+| `set_object_visibility` | Approval | Show or hide an object; undoable |
+| `rename_scene_object` | Approval | Rename an object; undoable |
+| `set_material_properties` | Approval | Edit supported PBR material properties; undoable |
+| `duplicate_scene_object` | Approval | Duplicate an object hierarchy; undoable |
+| `delete_scene_object` | Approval | Delete an object hierarchy; undoable |
+| `undo_last_change` | Approval | Undo the most recent edit |
+| `redo_last_change` | Approval | Redo the most recently undone edit |
+| `export_glb_copy` | Approval | Export a new GLB copy with optional Meshopt compression |
 
-Inspection, screenshots, selection, camera presets and viewport shading do not require approval. Model mutations, undo/redo and export require approval in the GLB Viewer window.
+Read-only inspection, screenshots, selection, camera/shading changes and animation playback do not require approval. Model mutations, material edits, hierarchy changes, undo/redo and exports require explicit approval in the GLB Viewer window. The MCP export call waits for the export workflow to finish before reporting its result.
 
 ## Security boundaries
 

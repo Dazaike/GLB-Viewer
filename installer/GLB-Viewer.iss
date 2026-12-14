@@ -1,6 +1,6 @@
 #define AppName "GLB Viewer"
 #ifndef AppVersion
-  #define AppVersion "1.0.17"
+  #define AppVersion "1.1.0"
 #endif
 #define AppPublisher "VeloraTech"
 
@@ -26,6 +26,7 @@ Source: "..\launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\viewer.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp-server.mjs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp-http-server.mjs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\editor\*"; DestDir: "{app}\src\editor"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\src\core\*"; DestDir: "{app}\src\core"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\scripts\update-viewer.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion

@@ -95,6 +95,9 @@
   #object-list { display:flex; flex-direction:column; gap:4px; max-height:36vh; overflow:auto; }
   .scene-row { display:flex; align-items:center; gap:5px; min-width:0; padding:4px; border-radius:6px; }
   .scene-row.selected { background:rgba(104,164,255,.16); outline:1px solid rgba(104,164,255,.38); }
+  .scene-row.dragging { opacity:.42; }
+  .scene-row.drop-target { outline:1px dashed #e59b52; background:rgba(229,155,82,.12); }
+  #object-list.root-drop-target { outline:1px dashed #e59b52; outline-offset:3px; }
   .scene-row .object-select { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; border:0; background:transparent; color:inherit; padding:5px; cursor:pointer; }
   .scene-row .visibility-toggle { flex:0 0 auto; padding:5px 7px; }
   #selected-name { color:#c2c8d1; overflow-wrap:anywhere; margin-bottom:10px; }
@@ -178,7 +181,7 @@
     <button id="bg-toggle" title="Toggle dark/light background">Dark</button>
     <button id="screenshot" title="Screenshot">Screenshot</button>
     <button id="file-picker-btn" title="Open GLB, glTF, OBJ or STL">Open Model</button>
-    <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="validate-model-btn" title="Run local glTF structural validation" disabled>Validate</button><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="export-obj-btn" title="Export geometry as OBJ">Export OBJ</button><button id="export-stl-btn" title="Export geometry as STL">Export STL</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
+    <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="validate-model-btn" title="Run local glTF structural validation" disabled>Validate</button><label for="glb-compression" class="toolbar-control">GLB compression</label><select id="glb-compression" aria-label="GLB compression" title="Choose GLB export compression"><option value="none">None</option><option value="meshopt">Meshopt</option></select><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="export-obj-btn" title="Export geometry as OBJ">Export OBJ</button><button id="export-stl-btn" title="Export geometry as STL">Export STL</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
     <button id="orbit-preview-btn" title="Rotate the model automatically">Orbit Preview</button><button id="pan-mode-btn" title="Drag the model to reposition it">Pan</button><button id="reset-model-position-btn" title="Reset model position">Reset position</button><button id="frame-all-btn">Frame All</button><button id="view-front-btn">Front</button><button id="view-right-btn">Right</button><button id="view-top-btn">Top</button>
     <input type="file" id="file-input" accept=".glb,.gltf,.obj,.stl,.mtl,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple>
   </div>
@@ -224,8 +227,8 @@
         <div id="selected-name">Nothing selected</div>
       </section>
       <section class="workspace-view" data-view="objects" hidden>
-        <h3>Hierarchy</h3><div id="outliner-actions"><button id="rename-object-btn" type="button">Rename</button><button id="delete-object-btn" type="button">Delete</button></div><input id="outliner-search" type="search" placeholder="Filter objects…" aria-label="Filter objects" style="width:100%;padding:8px;margin-bottom:8px"><div id="object-list"><span id="empty-scene">Open a model to inspect its objects.</span></div>
-        <p id="scene-hint">Select an object in the list or click it directly in the viewport.</p>
+        <h3>Hierarchy</h3><div id="outliner-actions"><button id="rename-object-btn" type="button">Rename</button><button id="duplicate-object-btn" type="button">Duplicate</button><button id="delete-object-btn" type="button">Delete</button></div><input id="outliner-search" type="search" placeholder="Filter objects…" aria-label="Filter objects" style="width:100%;padding:8px;margin-bottom:8px"><div id="object-list"><span id="empty-scene">Open a model to inspect its objects.</span></div>
+        <p id="scene-hint">Select an object, use Dup/Del for undoable hierarchy edits, or drag a row onto another object to reparent it.</p>
       </section>
       <section class="workspace-view" data-view="transform" hidden>
         <h3>Transform</h3>
@@ -350,7 +353,7 @@ import { detectModelFormat } from './src/core/ModelFormatSupport.js';
 import { AnimationPlayback } from './src/core/AnimationPlayback.js';
 import { SceneStore } from './src/core/SceneStore.js';
 import { CommandHistory } from './src/core/CommandHistory.js';
-import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
+import { SetTransformCommand, SetVisibilityCommand, RenameObjectCommand, RemoveObjectCommand, AddObjectCommand, ReparentObjectCommand, SetMaterialPropertiesCommand } from './src/core/SceneCommands.js';
 import { EditorStateStore } from './src/editor/EditorStateStore.js';
 import { ToolRegistry } from './src/editor/ToolRegistry.js';
 import { WorkspaceManager } from './src/editor/WorkspaceManager.js';
@@ -1186,7 +1189,8 @@ document.getElementById('view-front-btn').addEventListener('click',()=>frameView
 document.getElementById('view-right-btn').addEventListener('click',()=>frameViewport(()=>viewportWorkspace.preset('right')));
 document.getElementById('view-top-btn').addEventListener('click',()=>frameViewport(()=>viewportWorkspace.preset('top')));
 document.getElementById('rename-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(object)renameObject(object);});
-document.getElementById('delete-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(!object)return;if(!window.confirm('Delete '+(object.name||object.type)+'?'))return;commandHistory.execute(new RemoveObjectCommand(sceneStore,object.uuid));selectedIds.clear();selectObject(null);markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();});
+document.getElementById('duplicate-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(!object)return;try{window.glbViewerAgent.duplicateSceneObject(object.uuid);}catch(error){window.alert(error.message||'Could not duplicate this object.');}});
+document.getElementById('delete-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(!object)return;if(!window.confirm('Delete '+(object.name||object.type)+' and its children?'))return;try{window.glbViewerAgent.deleteSceneObject(object.uuid);}catch(error){window.alert(error.message||'Could not delete this object.');}});
 document.getElementById('outliner-search').addEventListener('input',e=>{
   const q=e.target.value.trim().toLowerCase();
   document.querySelectorAll('.scene-row').forEach(row=>{row.hidden=!row.dataset.objectName.includes(q);});
@@ -1845,6 +1849,23 @@ function loadModelFromFile(file, relatedFiles) {
   loadModelFromUrl(url, file.name, file.size, file);
 }
 
+function reparentSceneObject(objectId,parentId) {
+  const object=sceneStore.getObject(objectId);
+  const parent=sceneStore.getObject(parentId);
+  if(!object||!parent||object===currentModel||object.userData?.editorHelper||parent.userData?.editorHelper) {
+    throw new Error('Choose a valid scene object and destination.');
+  }
+  if(lockedObjectIds.has(object.uuid)||lockedObjectIds.has(parent.uuid)) {
+    throw new Error('Unlock the source and destination objects before moving them.');
+  }
+  if(object.parent===parent)return false;
+  commandHistory.execute(new ReparentObjectCommand(sceneStore,object.uuid,parent.uuid,-1));
+  selectedIds=new Set([object.uuid]);
+  selectObject(object);
+  markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();syncMaterialControls();
+  return true;
+}
+
 function refreshObjectList() {
   const list = document.getElementById('object-list');
   list.replaceChildren();
@@ -1863,6 +1884,33 @@ function refreshObjectList() {
       row.dataset.objectId = object.uuid;
       row.dataset.objectName = (object.name || object.type || 'Object').toLowerCase();
       row.style.paddingLeft = (4 + depth * 14) + 'px';
+      row.draggable = !lockedObjectIds.has(object.uuid);
+      row.title = 'Drag onto another object to nest it. Drop on blank space to move it to the model root.';
+      row.addEventListener('dragstart',event=>{
+        if(!row.draggable||!event.dataTransfer){event.preventDefault();return;}
+        event.dataTransfer.effectAllowed='move';
+        event.dataTransfer.setData('text/plain',object.uuid);
+        row.classList.add('dragging');
+      });
+      row.addEventListener('dragend',()=>{
+        row.classList.remove('dragging');
+        document.querySelectorAll('.scene-row.drop-target').forEach(item=>item.classList.remove('drop-target'));
+        list.classList.remove('root-drop-target');
+      });
+      row.addEventListener('dragover',event=>{
+        if(!event.dataTransfer||!event.dataTransfer.types.includes('text/plain')||lockedObjectIds.has(object.uuid))return;
+        event.preventDefault();event.dataTransfer.dropEffect='move';row.classList.add('drop-target');
+      });
+      row.addEventListener('dragleave',event=>{
+        if(!row.contains(event.relatedTarget))row.classList.remove('drop-target');
+      });
+      row.addEventListener('drop',event=>{
+        event.preventDefault();event.stopPropagation();row.classList.remove('drop-target');
+        const sourceId=event.dataTransfer?.getData('text/plain');
+        if(!sourceId||sourceId===object.uuid)return;
+        try{reparentSceneObject(sourceId,object.uuid);}
+        catch(error){window.alert(error.message||'Could not move this object.');}
+      });
       if (selectedIds.has(object.uuid) || sceneStore.getSelection() === object) row.classList.add('selected');
       const selectButton = document.createElement('button');
       selectButton.type = 'button'; selectButton.className = 'object-select';
@@ -1884,11 +1932,44 @@ function refreshObjectList() {
       const lock = document.createElement('button');
       lock.type='button'; lock.textContent=lockedObjectIds.has(object.uuid)?'Locked':'Lock';
       lock.addEventListener('click',()=>{if(lockedObjectIds.has(object.uuid))lockedObjectIds.delete(object.uuid);else{lockedObjectIds.add(object.uuid);selectedIds.delete(object.uuid);}selectObject(sceneStore.getSelection(),true);refreshObjectList();});
-      row.append(selectButton,rename,visibility,lock); list.appendChild(row);
+      const duplicateButton=document.createElement('button');
+      duplicateButton.type='button';duplicateButton.className='duplicate-object';
+      duplicateButton.textContent='Dup';duplicateButton.title='Duplicate object';
+      duplicateButton.setAttribute('aria-label','Duplicate '+(object.name||'object'));
+      duplicateButton.addEventListener('click',()=>{
+        try{window.glbViewerAgent.duplicateSceneObject(object.uuid);}
+        catch(error){window.alert(error.message||'Could not duplicate this object.');}
+      });
+      const deleteButton=document.createElement('button');
+      deleteButton.type='button';deleteButton.className='delete-object';
+      deleteButton.textContent='Del';deleteButton.title='Delete object (undoable)';
+      deleteButton.setAttribute('aria-label','Delete '+(object.name||'object'));
+      deleteButton.addEventListener('click',()=>{
+        const label=object.name||object.type||'this object';
+        if(!window.confirm('Delete '+label+'? You can undo this action.'))return;
+        try{window.glbViewerAgent.deleteSceneObject(object.uuid);}
+        catch(error){window.alert(error.message||'Could not delete this object.');}
+      });
+      row.append(selectButton,rename,duplicateButton,deleteButton,visibility,lock); list.appendChild(row);
       appendTree(object, depth + 1);
     });
   };
   appendTree(currentModel);
+  list.ondragover=event=>{
+    if(event.target.closest?.('.scene-row')||!event.dataTransfer?.types.includes('text/plain'))return;
+    event.preventDefault();event.dataTransfer.dropEffect='move';list.classList.add('root-drop-target');
+  };
+  list.ondragleave=event=>{
+    if(event.target===list||!list.contains(event.relatedTarget))list.classList.remove('root-drop-target');
+  };
+  list.ondrop=event=>{
+    if(event.target.closest?.('.scene-row'))return;
+    event.preventDefault();list.classList.remove('root-drop-target');
+    const sourceId=event.dataTransfer?.getData('text/plain');
+    if(!sourceId||sourceId===currentModel.uuid)return;
+    try{reparentSceneObject(sourceId,currentModel.uuid);}
+    catch(error){window.alert(error.message||'Could not move this object.');}
+  };
 }
 
 function selectObject(object, keepMulti = false) {
@@ -2063,6 +2144,63 @@ if (new URLSearchParams(window.location.search).has('test')) {
 // Local MCP bridge. The launcher injects a per-session secret into this page;
 // the stdio MCP process never receives model bytes or filesystem paths.
 window.glbViewerAgent = Object.freeze({
+  controlAnimation(action,args={}) {
+    if(!animationPlayback)throw new Error('The current model has no animation clips.');
+    switch(action) {
+      case 'select':
+        if(!Number.isInteger(args.clip_index))throw new TypeError('clip_index must be an integer.');
+        animationPlayback.select(args.clip_index);break;
+      case 'play': animationPlayback.play();break;
+      case 'pause': animationPlayback.pause();break;
+      case 'stop': animationPlayback.stop();break;
+      case 'seek':
+        if(!Number.isFinite(args.time)||args.time<0)throw new TypeError('time must be a non-negative number.');
+        animationPlayback.seek(args.time);break;
+      case 'set_speed':
+        if(!Number.isFinite(args.speed)||args.speed<0.1||args.speed>2)throw new RangeError('speed must be between 0.1 and 2.');
+        animationPlayback.setSpeed(args.speed);break;
+      case 'set_loop':
+        if(!['repeat','once'].includes(args.loop))throw new TypeError('loop must be repeat or once.');
+        animationPlayback.setLoop(args.loop);break;
+      default: throw new TypeError('Unsupported animation action.');
+    }
+    syncAnimationUi();
+    const clip=currentAnimations[animationPlayback.selectedIndex];
+    return {action,clipIndex:animationPlayback.selectedIndex,clipName:clip?.name||null,
+      duration:animationPlayback.duration,time:animationPlayback.time,isPlaying:animationPlayback.isPlaying,
+      speed:animationPlayback.speed,loop:animationPlayback.loop};
+  },
+  getAnimationSummary() {
+    if(!currentModel)return [];
+    return (currentAnimations||[]).map((clip,index)=>({
+      index,name:clip.name||`Animation ${index+1}`,
+      duration:Number.isFinite(clip.duration)?Number(clip.duration.toFixed(4)):null,
+      tracks:Array.isArray(clip.tracks)?clip.tracks.length:0,
+      trackNames:Array.isArray(clip.tracks)?clip.tracks.slice(0,100).map(track=>track.name):[]
+    }));
+  },
+  listMaterials() {
+    if(!currentModel)return [];
+    const materials=new Map();
+    currentModel.traverse(object=>{
+      if(object.userData?.editorHelper)return;
+      const values=Array.isArray(object.material)?object.material:[object.material];
+      for(const material of values.filter(Boolean)) {
+        if(materials.has(material.uuid))continue;
+        materials.set(material.uuid,{
+          id:material.uuid,name:material.name||'Unnamed material',type:material.type||'Material',
+          color:material.color?.isColor?'#'+material.color.getHexString():null,
+          metalness:Number.isFinite(material.metalness)?material.metalness:null,
+          roughness:Number.isFinite(material.roughness)?material.roughness:null,
+          opacity:Number.isFinite(material.opacity)?material.opacity:null,
+          transparent:Boolean(material.transparent),
+          emissive:material.emissive?.isColor?'#'+material.emissive.getHexString():null,
+          textureSlots:Object.keys(material).filter(key=>material[key]?.isTexture)
+        });
+      }
+    });
+    return [...materials.values()];
+  },
   getStatus() {
     let objectCount=0;
     if(currentModel)currentModel.traverse(object=>{if(!object.userData?.editorHelper)objectCount++;});
@@ -2170,6 +2308,75 @@ window.glbViewerAgent = Object.freeze({
     syncMaterialControls();saveEditorPreferences();
     return {mode};
   },
+  setMaterialProperties(identifier,materialIndex,values) {
+    if(!currentModel)throw new Error('No model is loaded.');
+    const object=sceneStore.getObject(identifier);
+    if(!object||object.userData?.editorHelper)throw new Error('Unknown or unsupported scene object.');
+    if(!Number.isInteger(materialIndex)||materialIndex<0)throw new TypeError('material_index must be a non-negative integer.');
+    const material=Array.isArray(object.material)?object.material[materialIndex]:(materialIndex===0?object.material:null);
+    if(!material)throw new Error('The requested material slot does not exist.');
+    if(!values||typeof values!=='object'||Array.isArray(values)||Object.keys(values).length===0)throw new TypeError('At least one material property is required.');
+    const properties={};
+    for(const [key,value] of Object.entries(values)) {
+      if(key==='color'||key==='emissive') {
+        if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value)||!material[key]?.isColor)throw new TypeError(key+' must be a six-digit hex color supported by this material.');
+        properties[key]=new THREE.Color(value);
+      } else if(['metalness','roughness','opacity'].includes(key)) {
+        if(!Number.isFinite(value)||value<0||value>1||!Number.isFinite(material[key]))throw new TypeError(key+' must be between 0 and 1 and supported by this material.');
+        properties[key]=value;
+      } else if(key==='transparent') {
+        if(typeof value!=='boolean'||typeof material.transparent!=='boolean')throw new TypeError('transparent must be a boolean supported by this material.');
+        properties[key]=value;
+      } else {
+        throw new TypeError('Unsupported material property: '+key);
+      }
+    }
+    commandHistory.execute(new SetMaterialPropertiesCommand(material,properties));
+    let sharedUsers=0;
+    currentModel.traverse(node=>{
+      const slots=Array.isArray(node.material)?node.material:[node.material];
+      if(slots.includes(material))sharedUsers++;
+    });
+    markDirty();syncMaterialControls();updateHistoryControls();
+    return {objectId:identifier,materialIndex,name:material.name||'Unnamed material',sharedUsers,
+      properties:Object.fromEntries(Object.entries(properties).map(([key,value])=>[key,value?.isColor?'#'+value.getHexString():value]))};
+  },
+  duplicateSceneObject(identifier) {
+    if(!currentModel)throw new Error('No model is loaded.');
+    const source=sceneStore.getObject(identifier);
+    if(!source||source.userData?.editorHelper||source===currentModel)throw new Error('This scene object cannot be duplicated.');
+    const parent=source.parent;
+    if(!parent)throw new Error('The selected object has no parent.');
+    const clone=source.clone(true);
+    clone.name=(source.name||source.type||'Object')+' Copy';
+    const stripEditorHelpers=parent=>{
+      for(const child of [...(parent.children||[])]) {
+        if(child.userData?.editorHelper)parent.remove(child);
+        else stripEditorHelpers(child);
+      }
+    };
+    stripEditorHelpers(clone);
+    commandHistory.execute(new AddObjectCommand(sceneStore,clone,parent.uuid,parent.children.indexOf(source)+1));
+    selectObject(clone);markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();
+    return {objectId:clone.uuid,name:clone.name,parentId:parent.uuid};
+  },
+  deleteSceneObject(identifier) {
+    if(!currentModel)throw new Error('No model is loaded.');
+    const object=sceneStore.getObject(identifier);
+    if(!object||object.userData?.editorHelper||object===currentModel)throw new Error('This scene object cannot be deleted.');
+    const parentId=object.parent?.uuid||null;
+    const removedIds=new Set();
+    object.traverse(node=>removedIds.add(node.uuid));
+    const selectedRemoved=[...selectedIds].some(id=>removedIds.has(id));
+    commandHistory.execute(new RemoveObjectCommand(sceneStore,object.uuid));
+    for(const id of removedIds)selectedIds.delete(id);
+    if(selectedRemoved) {
+      const remaining=[...selectedIds].map(id=>sceneStore.getObject(id)).filter(Boolean);
+      selectObject(remaining.at(-1)||null,remaining.length>0);
+    }
+    markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();
+    return {deletedId:identifier,parentId,removedObjectCount:removedIds.size};
+  },
   setObjectTransform(identifier,transform) {
     if(!currentModel)throw new Error('No model is loaded.');
     const object=sceneStore.getObject(identifier);
@@ -2209,10 +2416,10 @@ window.glbViewerAgent = Object.freeze({
   },
   undoLastChange() { const changed=commandHistory.canUndo();if(changed)applyHistoryAction('undo');return {changed,canUndo:commandHistory.canUndo(),canRedo:commandHistory.canRedo()}; },
   redoLastChange() { const changed=commandHistory.canRedo();if(changed)applyHistoryAction('redo');return {changed,canUndo:commandHistory.canUndo(),canRedo:commandHistory.canRedo()}; },
-  exportGlbCopy() {
+  exportGlbCopy(compression='none') {
     if(!currentModel)throw new Error('No model is loaded.');
-    document.getElementById('export-glb-btn').click();
-    return {started:true,filenameHint:'edited GLB copy'};
+    if(!['none','meshopt'].includes(compression))throw new TypeError('compression must be none or meshopt.');
+    return runGlbExport(compression,{throwOnError:true});
   }
 });
 
@@ -2221,10 +2428,13 @@ window.glbViewerAgent = Object.freeze({
   if(typeof token!=='string'||token.length!==64)return;
   const approvalFreeTools=new Set([
     'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot',
-    'select_scene_object','set_camera_preset','set_shading_mode'
+    'get_animation_summary','list_materials','control_animation','select_scene_object','set_camera_preset','set_shading_mode'
   ]);
   const methodByTool={
     get_viewer_status:'getStatus',get_scene_summary:'getSceneSummary',list_scene_objects:'listSceneObjects',
+    get_animation_summary:'getAnimationSummary',list_materials:'listMaterials',
+    duplicate_scene_object:'duplicateSceneObject',delete_scene_object:'deleteSceneObject',
+    set_material_properties:'setMaterialProperties',control_animation:'controlAnimation',
     get_object_details:'getObjectDetails',capture_screenshot:'captureScreenshot',
     select_scene_object:'selectSceneObject',set_camera_preset:'setCameraPreset',set_shading_mode:'setShadingMode',
     set_object_transform:'setObjectTransform',set_object_visibility:'setObjectVisibility',
@@ -2236,7 +2446,9 @@ window.glbViewerAgent = Object.freeze({
     set_shading_mode:'change viewport shading',set_object_transform:'modify an object transform',
     set_object_visibility:'change object visibility',rename_scene_object:'rename a scene object',
     undo_last_change:'undo the last edit',redo_last_change:'redo the last edit',
-    export_glb_copy:'export an edited GLB copy'
+    export_glb_copy:'export an edited GLB copy',
+    duplicate_scene_object:'duplicate a scene object',delete_scene_object:'delete a scene object',
+    set_material_properties:'change material appearance',control_animation:'control animation playback'
   };
   let polling=false;
   async function sendResult(requestId,result) {
@@ -2266,6 +2478,12 @@ window.glbViewerAgent = Object.freeze({
         case 'get_scene_summary': result=window.glbViewerAgent.getSceneSummary(); break;
         case 'list_scene_objects': result=window.glbViewerAgent.listSceneObjects(); break;
         case 'get_object_details': result=window.glbViewerAgent.getObjectDetails(args.object_id); break;
+        case 'get_animation_summary': result=window.glbViewerAgent.getAnimationSummary(); break;
+        case 'list_materials': result=window.glbViewerAgent.listMaterials(); break;
+        case 'duplicate_scene_object': result=window.glbViewerAgent.duplicateSceneObject(args.object_id); break;
+        case 'delete_scene_object': result=window.glbViewerAgent.deleteSceneObject(args.object_id); break;
+        case 'set_material_properties': result=window.glbViewerAgent.setMaterialProperties(args.object_id,args.material_index,args.properties); break;
+        case 'control_animation': { const {action,...options}=args; result=window.glbViewerAgent.controlAnimation(action,options); break; }
         case 'capture_screenshot': result=window.glbViewerAgent.captureScreenshot(); break;
         case 'select_scene_object': result=window.glbViewerAgent.selectSceneObject(args.object_id); break;
         case 'set_camera_preset': result=window.glbViewerAgent.setCameraPreset(args.preset); break;
@@ -2278,7 +2496,7 @@ window.glbViewerAgent = Object.freeze({
         case 'rename_scene_object': result=window.glbViewerAgent.renameSceneObject(args.object_id,args.name); break;
         case 'undo_last_change': result=window.glbViewerAgent.undoLastChange(); break;
         case 'redo_last_change': result=window.glbViewerAgent.redoLastChange(); break;
-        case 'export_glb_copy': result=window.glbViewerAgent.exportGlbCopy(); break;
+        case 'export_glb_copy': result=await window.glbViewerAgent.exportGlbCopy(args.compression); break;
         default: throw new Error('Unsupported MCP tool.');
       }
       await sendResult(requestId,{ok:true,result});
@@ -2339,21 +2557,35 @@ window.addEventListener('keydown', (event) => {
   else applyHistoryAction('undo');
 });
 
-document.getElementById('export-glb-btn').addEventListener('click', async () => {
-  if (!currentModel) { window.alert('Open a model before exporting.'); return; }
+async function runGlbExport(compressionOverride = null, { throwOnError = false } = {}) {
+  if (!currentModel) {
+    const error = new Error('Open a model before exporting.');
+    if (throwOnError) throw error;
+    window.alert(error.message);
+    return false;
+  }
   const exportButton = document.getElementById('export-glb-btn');
-  if (exportButton.disabled) return;
+  const compressionSelect = document.getElementById('glb-compression');
+  if (exportButton.disabled) {
+    const error = new Error('A GLB export is already in progress.');
+    if (throwOnError) throw error;
+    return false;
+  }
+  if (compressionOverride !== null) compressionSelect.value = compressionOverride;
   exportButton.disabled = true;
+  compressionSelect.disabled = true;
   const exportRevision = dirtyRevision;
-  let restoreDisplayMode = () => { exportButton.disabled = false; };
+  let restoreDisplayMode = () => { exportButton.disabled = false; compressionSelect.disabled = false; };
 
   try {
-    // GLTFExporter is only needed for explicit exports; keep it out of startup.
+    // GLTFExporter is loaded only for explicit exports.
     const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
     const exporter = new GLTFExporter();
+    const compression = compressionSelect.value;
+    let compressionStats = null;
     const displayMode = viewportWorkspace.mode;
 
-    // Export the source materials, not temporary viewport-only shading.
+    // Export source materials, not temporary viewport-only shading.
     if (displayMode !== 'material') {
       viewportWorkspace.restoreMaterials(currentModel);
       viewportWorkspace.mode = 'material';
@@ -2361,39 +2593,64 @@ document.getElementById('export-glb-btn').addEventListener('click', async () => 
     restoreDisplayMode = () => {
       if (displayMode !== 'material') viewportWorkspace.setShading(displayMode);
       exportButton.disabled = false;
+      compressionSelect.disabled = false;
     };
 
-    exporter.parse(currentModel, (result) => {
-      try {
-        const blob = new Blob([result], { type: 'model/gltf-binary' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        const base = (state.fileName || 'model').replace(/\.(glb|gltf|obj|stl)$/i, '');
-        link.download = base + '-edited.glb';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        if (dirtyRevision === exportRevision) { isDirty = false; document.title = 'GLB Viewer'; }
-      } catch (error) {
-        console.error(error);
-        window.alert('The GLB was generated but could not be downloaded.');
-      } finally {
-        restoreDisplayMode();
+    currentModel.updateWorldMatrix(true, true);
+    let result = await exporter.parseAsync(currentModel, {
+      binary: true, onlyVisible: false, animations: currentAnimations
+    });
+    if (compression === 'meshopt') {
+      // Compress only after parseAsync has resolved. Three.js r170 does not
+      // await asynchronous afterParse plugin hooks.
+      const { compressMeshoptGlb } = await import('./src/core/MeshoptCompression.js');
+      const compressed = await compressMeshoptGlb(result);
+      result = compressed.buffer;
+      compressionStats = compressed.stats;
+    }
+    const blob = new Blob([result], { type: 'model/gltf-binary' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const base = (state.fileName || 'model').replace(/\.(glb|gltf|obj|stl)$/i, '');
+    link.download = base + (compression === 'meshopt' ? '-edited-meshopt.glb' : '-edited.glb');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (dirtyRevision === exportRevision) { isDirty = false; document.title = 'GLB Viewer'; }
+    if (compression === 'meshopt') {
+      const saved = compressionStats?.savedBytes ?? 0;
+      const percent = compressionStats?.originalBytes
+        ? Math.max(0, saved / compressionStats.originalBytes * 100).toFixed(1) : '0.0';
+      console.info('Meshopt export:', compressionStats);
+      if (!compressionStats?.compressedViews) {
+        window.alert('The model exported, but none of its eligible geometry streams became smaller with Meshopt. The GLB was saved without geometry compression.');
+      } else if (saved <= 0) {
+        window.alert('Meshopt compression completed, but the overall GLB did not become smaller because uncompressed resources dominate this model.');
+      } else {
+        console.info('Meshopt reduced the exported binary by ' + percent + '%.');
       }
-    }, (error) => {
-      console.error(error);
-      restoreDisplayMode();
-      window.alert('Export failed. See the developer console for details.');
-    }, { binary: true, onlyVisible: false, animations: currentAnimations });
+    }
+    return {
+      downloadTriggered: true,
+      filename: link.download,
+      compression,
+      compressionStats
+    };
   } catch (error) {
     console.error(error);
+    if (throwOnError) throw error;
+    window.alert('GLB export failed. The original model has not been changed. See the developer console for details.');
+    return false;
+  } finally {
     restoreDisplayMode();
-    window.alert('Export could not be initialized. See the developer console for details.');
   }
-});
+}
 
+document.getElementById('export-glb-btn').addEventListener('click', () => {
+  void runGlbExport();
+});
 
 async function exportMeshFormat(format) {
   if (!currentModel) { window.alert('Open a model before exporting.'); return; }
