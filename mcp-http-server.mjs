@@ -38,7 +38,7 @@ if (process.argv.includes('--self-test')) {
     throw new Error('Set GLB_VIEWER_MCP_TOKEN to a random secret of at least 32 characters.');
   }
 
-  const child = spawn(process.execPath, [MCP_SCRIPT], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [MCP_SCRIPT], { stdio: ['pipe', 'pipe', 'pipe'] });
   const pending = new Map();
   let stdoutBuffer = '';
   let childStderr = '';
