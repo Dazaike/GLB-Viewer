@@ -28,6 +28,18 @@ node tests/run-browser-smoke.mjs
 1. Build the launcher: `rustc launcher.rs -o launcher.exe`
 2. Run: `node tests/test-launcher.js`
 
+## Release-candidate validation
+
+The v1.1.0 candidate adds dedicated checks for the Meshopt export pipeline, the 20-tool local MCP server, approval boundaries, and packaged Windows behavior.
+
+The core test suite includes:
+- `tests/meshopt-export.test.js`: encoder/decoder round-trip, compressed GLB construction, Khronos glTF Validator errors, index/animation stream coverage and compression worker behavior.
+- `tests/test-mcp-server.js`: 20-tool manifest, JSON-RPC initialization, authenticated local bridge, approval allowlist, export completion and timeout behavior.
+- `tests/scene-commands.test.js`: undo/redo and world-transform-preserving hierarchy reparenting.
+- `tests/model-format-import.test.js`: OBJ/STL import and geometry export paths.
+
+The Windows Installer CI workflow additionally runs the browser scene-editor/Meshopt export smoke test, builds the installer, installs it on the runner, and verifies the packaged launcher and Open With behavior. CI packaging is not a substitute for testing the final installer on a physical Windows device.
+
 ## Tests
 
 | # | Test | What it checks |
