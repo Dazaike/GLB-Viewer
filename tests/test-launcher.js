@@ -77,6 +77,25 @@ function rawGet(port, requestTarget) {
   if (fs.readFileSync(exe).subarray(0, 2).toString() !== 'MZ') { fail('valid Windows executable', 'Missing PE signature'); return summary(); }
   pass('launcher executable exists');
 
+  // Canceling the native file picker must exit cleanly before a server/browser session starts.
+  const canceledPicker = spawn(exe, [], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GLB_VIEWER_TEST_CANCEL_FILE_PICKER: '1' }
+  });
+  const canceledOutput = { value: '' };
+  canceledPicker.stdout.on('data', chunk => { canceledOutput.value += chunk.toString(); });
+  canceledPicker.stderr.on('data', chunk => { canceledOutput.value += chunk.toString(); });
+  const canceledExit = await new Promise(resolve => {
+    const timer = setTimeout(() => { canceledPicker.kill(); resolve(null); }, 8000);
+    canceledPicker.once('exit', code => { clearTimeout(timer); resolve(code); });
+  });
+  if (canceledExit === 0 && !canceledOutput.value.includes('Server listening on')) {
+    pass('canceling the launch file picker exits without starting a viewer server');
+  } else {
+    fail('canceling the launch file picker exits without starting a viewer server',
+      `Exit code: ${canceledExit}; output: ${canceledOutput.value}`);
+  }
+
   // Start menu / post-install launch: no model argument must open a usable viewer.
   const standalone = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GLB_VIEWER_TEST: '1' } });
   const standaloneOutput = { value: '' };
