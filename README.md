@@ -59,9 +59,12 @@ The project website also includes a browser-based preview. Open the [GLB Viewer 
 | Android Chrome browser preview through the website | Available |
 | macOS/Linux browser viewing through `viewer.html` | Available in a modern Chrome/Edge browser |
 | Native Android, iOS, macOS, or Linux app / **Open With** integration | Not available |
-| Scene tools (object selection, visibility, transforms, lighting, shading, material appearance) | Available; early editor capabilities |
-| Export edited GLB copy | Available; common conversion target for supported imports |
-| Undo/redo history, diagnostics, command search, and advanced extension workflows | Desktop viewer capabilities; browser demo does not mirror every advanced workflow |
+| Scene tools (selection, visibility, transforms, lighting, shading and supported PBR material edits) | Available; focused editor, not a full modeling suite |
+| Hierarchy duplicate/delete/reparent and undoable scene commands | Available in the v1.1.0 candidate |
+| Animation clip inspection and playback controls | Available in the v1.1.0 candidate; timeline authoring remains future work |
+| Export edited GLB copy | Available; optional lossless Meshopt compression for eligible geometry and animation streams |
+| Undo/redo history, diagnostics and command search | Available in the Windows desktop viewer; browser demo does not mirror every desktop workflow |
+| Plugin runtime, physics/simulation and advanced modeling | Not implemented; research/future scope |
 
 See [Platform support](PLATFORM_SUPPORT.md) for the distinction between browser viewing and native desktop file-opening integration.
 
@@ -71,11 +74,11 @@ The browser viewer is the quickest way to preview a model on supported browsers 
 
 ## Roadmap
 
-The current release combines focused viewing with an initial set of scene-adjustment tools. The next major version is being explored around deeper workflows people repeatedly need—not an attempt to recreate all of Blender.
+The current v1.1.0 candidate builds on the first scene-editing layer with undoable hierarchy operations, supported PBR material edits, animation playback controls, MCP workflows and optional Meshopt compression. The editor remains intentionally focused rather than attempting to recreate all of Blender.
 
-V1.0.15 ships the first usable scene-editing layer: object selection, transforms, lighting, viewport shading, material appearance controls, and GLB copy export. V2 remains in progress: deeper animation, physics, modeling, plugin/runtime, ecosystem, and workflow capabilities are still being researched and validated. The current tools are not evidence that the V2 roadmap is complete.
+V2 is still in progress, not complete. Deeper animation timeline authoring, physics/simulation, advanced mesh modeling, plugin/runtime architecture and ecosystem workflows remain future work and require separate validation. The current candidate delivers a useful scoped editing milestone; it does not claim that every V2 workstream is finished.
 
-See [ROADMAP.md](ROADMAP.md) for the current direction. V2 is **not complete**; its remaining scope is still being validated. We are also investigating a genuinely lightweight native runtime in [issue #42](https://github.com/VeloraTech/GLB-Viewer/issues/42) and welcome architecture feedback and collaborators.
+See [ROADMAP.md](ROADMAP.md) for the current direction and remaining scope. We are also investigating a genuinely lightweight native runtime in [issue #42](https://github.com/VeloraTech/GLB-Viewer/issues/42) and welcome architecture feedback and collaborators.
 
 ## Privacy
 
