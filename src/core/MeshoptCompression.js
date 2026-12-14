@@ -231,19 +231,82 @@ async function compressMeshoptWriterInWorker(writer) {
   });
 }
 
-export function registerMeshoptCompression(exporter, options = {}) {
-  if (!exporter || typeof exporter.register !== 'function') {
-    throw new TypeError('A compatible GLTFExporter is required.');
+function parseGlb(glb) {
+  const buffer = glb instanceof ArrayBuffer
+    ? glb
+    : ArrayBuffer.isView(glb)
+      ? glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength)
+      : null;
+  if (!buffer || buffer.byteLength < 20) throw new TypeError('A complete GLB ArrayBuffer is required.');
+  const bytes = new Uint8Array(buffer);
+  const header = new DataView(buffer);
+  if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2 ||
+      header.getUint32(8, true) !== buffer.byteLength) {
+    throw new Error('Meshopt export requires a valid GLB 2.0 container.');
   }
-  const encoder = options.encoder || MeshoptEncoder;
-  const useWorker = options.useWorker !== false && encoder === MeshoptEncoder && typeof Worker !== 'undefined';
-  exporter.register(writer => ({
-    afterParse: async () => {
-      const stats = useWorker
-        ? await compressMeshoptWriterInWorker(writer)
-        : await compressMeshoptWriter(writer, encoder);
-      options.onComplete?.(stats);
-    }
-  }));
-  return exporter;
+  const jsonLength = header.getUint32(12, true);
+  if (header.getUint32(16, true) !== 0x4e4f534a || 20 + jsonLength + 8 > buffer.byteLength) {
+    throw new Error('The GLB JSON chunk is missing or malformed.');
+  }
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)).trim());
+  const binHeader = 20 + jsonLength;
+  const binLength = header.getUint32(binHeader, true);
+  if (header.getUint32(binHeader + 4, true) !== 0x004e4942 ||
+      binHeader + 8 + binLength > buffer.byteLength) {
+    throw new Error('The GLB binary chunk is missing or malformed.');
+  }
+  if (!Array.isArray(json.buffers) || json.buffers.length !== 1 || json.buffers[0].uri) {
+    throw new Error('Meshopt export currently requires a single embedded GLB buffer.');
+  }
+  const binary = bytes.slice(binHeader + 8, binHeader + 8 + binLength);
+  return { buffer, json, binary };
+}
+
+function buildGlb(json, binaryBuffer) {
+  const binary = binaryBuffer instanceof Uint8Array ? binaryBuffer : new Uint8Array(binaryBuffer);
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+  const jsonLength = align4(jsonBytes.byteLength);
+  const binLength = align4(binary.byteLength);
+  const totalLength = 12 + 8 + jsonLength + 8 + binLength;
+  const output = new Uint8Array(totalLength);
+  const header = new DataView(output.buffer);
+  header.setUint32(0, 0x46546c67, true);
+  header.setUint32(4, 2, true);
+  header.setUint32(8, totalLength, true);
+  header.setUint32(12, jsonLength, true);
+  header.setUint32(16, 0x4e4f534a, true);
+  output.fill(0x20, 20, 20 + jsonLength);
+  output.set(jsonBytes, 20);
+  const binHeader = 20 + jsonLength;
+  header.setUint32(binHeader, binLength, true);
+  header.setUint32(binHeader + 4, 0x004e4942, true);
+  output.set(binary, binHeader + 8);
+  return output.buffer;
+}
+
+/**
+ * Compress a completed GLB after Three.js has finished writing it.
+ *
+ * Three.js r170 invokes the global afterParse plugin hook without awaiting a
+ * promise returned by that hook. Compression therefore must run after
+ * parseAsync resolves, not inside an async exporter plugin.
+ */
+export async function compressMeshoptGlb(glb, options = {}) {
+  const parsed = parseGlb(glb);
+  const writer = {
+    json: parsed.json,
+    buffers: [parsed.binary.buffer],
+    byteOffset: parsed.binary.byteLength,
+    extensionsUsed: Object.fromEntries((parsed.json.extensionsUsed || []).map(name => [name, true])),
+    extensionsRequired: Object.fromEntries((parsed.json.extensionsRequired || []).map(name => [name, true]))
+  };
+  const useWorker = options.useWorker !== false && typeof Worker !== 'undefined';
+  const stats = useWorker
+    ? await compressMeshoptWriterInWorker(writer)
+    : await compressMeshoptWriter(writer, options.encoder || MeshoptEncoder);
+
+  if (!stats.compressedViews) return { buffer: parsed.buffer, stats };
+  writer.json.extensionsUsed = Object.keys(writer.extensionsUsed);
+  writer.json.extensionsRequired = Object.keys(writer.extensionsRequired);
+  return { buffer: buildGlb(writer.json, writer.buffers[0]), stats };
 }
