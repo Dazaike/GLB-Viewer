@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Version to build (for example 1.0.15; do not include the v prefix)"
+        description: "Version to build (for example 1.1.0; do not include the v prefix)"
         required: true
-        default: "1.0.15"
+        default: "1.1.0"
         type: string
 
 permissions:
@@ -72,6 +72,8 @@ jobs:
         run: node tests/test-demo-tools.js
       - name: Test authenticated Streamable HTTP MCP transport
         run: node tests/mcp-http-server.test.js
+      - name: Test local MCP tool manifest and approval boundaries
+        run: node tests/test-mcp-server.js
       - name: Build Windows launcher
         run: rustc launcher.rs -O -o launcher.exe
       - name: Test Windows launcher lifecycle and Open With behavior
@@ -103,6 +105,10 @@ jobs:
             "src/editor/ViewerShell.js",
             "src/core/ResourceDisposer.js",
             "src/core/RenderLoopLifecycle.js",
+            "src/core/MeshoptCompression.js",
+            "src/core/MeshoptCompressionWorker.js",
+            "three/examples/jsm/libs/meshopt_decoder.module.js",
+            "three/examples/jsm/libs/meshopt_encoder.module.js",
             "scripts/update-viewer.ps1"
           )
           foreach ($relative in $requiredFiles) {
