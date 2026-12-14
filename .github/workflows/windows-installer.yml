@@ -135,6 +135,7 @@ jobs:
 
           $requiredFiles = @(
             "launcher.exe",
+            "build-info.txt",
             "viewer.html",
             "mcp-server.mjs",
             "mcp-http-server.mjs",
