@@ -1,0 +1,148 @@
+/**
+ * Meshopt GLB export integration for Three.js r170 GLTFExporter.
+ *
+ * Uses meshoptimizer v0.18 to match the decoder bundled by Three.js r170.
+ * The output uses the ratified EXT_meshopt_compression extension (v0 bitstream).
+ * Uncompressed buffer views are retained in the GLB BIN chunk; compressed views
+ * reference a required fallback buffer placeholder as specified by Khronos.
+ */
+import { MeshoptEncoder } from '../../three/examples/jsm/libs/meshopt_encoder.module.js';
+
+const EXTENSION = 'EXT_meshopt_compression';
+const ARRAY_BUFFER = 34962;
+const ELEMENT_ARRAY_BUFFER = 34963;
+const align4 = value => (value + 3) & ~3;
+
+function indexViewMetadata(json) {
+  const map = new Map();
+  for (const mesh of json.meshes || []) {
+    for (const primitive of mesh.primitives || []) {
+      if (!Number.isInteger(primitive.indices)) continue;
+      const accessor = json.accessors?.[primitive.indices];
+      if (!accessor || !Number.isInteger(accessor.bufferView)) continue;
+      const size = accessor.componentType === 5123 ? 2 : accessor.componentType === 5125 ? 4 : 0;
+      if (!size || !Number.isInteger(accessor.count)) continue;
+      const mode = (primitive.mode ?? 4) === 4 ? 'TRIANGLES' : 'INDICES';
+      const previous = map.get(accessor.bufferView);
+      if (previous && (previous.count !== accessor.count || previous.size !== size || previous.mode !== mode)) {
+        map.set(accessor.bufferView, null);
+      } else if (previous !== null) {
+        map.set(accessor.bufferView, { count: accessor.count, size, mode });
+      }
+    }
+  }
+  return map;
+}
+
+export async function compressMeshoptWriter(writer, encoder = MeshoptEncoder) {
+  if (!writer?.json || !Array.isArray(writer.buffers)) throw new TypeError('A GLTFExporter writer is required.');
+  await encoder.ready;
+  const json = writer.json;
+  const views = json.bufferViews || [];
+  const source = new Uint8Array(await new Blob(writer.buffers).arrayBuffer());
+  const indices = indexViewMetadata(json);
+  const plans = [];
+  let compressedViews = 0;
+  let originalCompressedBytes = 0;
+  let compressedBytes = 0;
+
+  for (let index = 0; index < views.length; index++) {
+    const view = views[index];
+    if (!view || (view.buffer ?? 0) !== 0) continue;
+    let count = 0, stride = 0, mode = '';
+    if (view.target === ARRAY_BUFFER && Number.isInteger(view.byteStride)) {
+      stride = view.byteStride;
+      if (stride < 4 || stride > 256 || stride % 4 !== 0 || view.byteLength % stride !== 0) continue;
+      count = view.byteLength / stride;
+      mode = 'ATTRIBUTES';
+    } else if (view.target === ELEMENT_ARRAY_BUFFER) {
+      const metadata = indices.get(index);
+      if (!metadata || view.byteLength !== metadata.count * metadata.size) continue;
+      ({ count, size: stride, mode } = metadata);
+    } else {
+      continue;
+    }
+    const offset = view.byteOffset || 0;
+    if (!Number.isInteger(offset) || offset < 0 || offset + view.byteLength > source.byteLength) {
+      throw new Error('A GLB buffer view points outside the exporter buffer.');
+    }
+    const raw = source.subarray(offset, offset + view.byteLength);
+    const encoded = encoder.encodeGltfBuffer(raw, count, stride, mode);
+    if (!(encoded instanceof Uint8Array) || encoded.byteLength === 0) {
+      throw new Error('Meshopt encoder returned an invalid buffer.');
+    }
+    if (encoded.byteLength >= raw.byteLength) continue;
+    plans.push({ index, raw, encoded, count, stride, mode, originalOffset: offset });
+    compressedViews++;
+    originalCompressedBytes += raw.byteLength;
+    compressedBytes += encoded.byteLength;
+  }
+
+  if (!compressedViews) {
+    return {
+      compressedViews: 0, originalCompressedBytes: 0, compressedBytes: 0,
+      originalBytes: source.byteLength, outputBytes: source.byteLength, savedBytes: 0
+    };
+  }
+
+  const pieces = [];
+  let outputOffset = 0;
+  const planByIndex = new Map(plans.map(plan => [plan.index, plan]));
+  for (let index = 0; index < views.length; index++) {
+    const view = views[index];
+    if (!view || (view.buffer ?? 0) !== 0) continue;
+    const plan = planByIndex.get(index);
+    if (plan) {
+      outputOffset = align4(outputOffset);
+      view.extensions = { ...(view.extensions || {}), [EXTENSION]: {
+        buffer: 0, byteOffset: outputOffset, byteLength: plan.encoded.byteLength,
+        byteStride: plan.stride, count: plan.count, mode: plan.mode, filter: 'NONE'
+      }};
+      // Required extension: this buffer is a valid placeholder for the omitted
+      // uncompressed view. Its byteLength covers the original fallback layout.
+      view.buffer = 1;
+      view.byteOffset = plan.originalOffset;
+      pieces.push({ offset: outputOffset, bytes: plan.encoded });
+      outputOffset += plan.encoded.byteLength;
+    } else {
+      const offset = view.byteOffset || 0;
+      const raw = source.subarray(offset, offset + view.byteLength);
+      outputOffset = align4(outputOffset);
+      view.buffer = 0;
+      view.byteOffset = outputOffset;
+      pieces.push({ offset: outputOffset, bytes: raw });
+      outputOffset += raw.byteLength;
+    }
+  }
+
+  const binary = new Uint8Array(align4(outputOffset));
+  for (const piece of pieces) binary.set(piece.bytes, piece.offset);
+  json.buffers = [
+    { byteLength: binary.byteLength },
+    { byteLength: source.byteLength }
+  ];
+  writer.buffers = [binary.buffer];
+  writer.byteOffset = binary.byteLength;
+  writer.extensionsUsed[EXTENSION] = true;
+  writer.extensionsRequired[EXTENSION] = true;
+
+  return {
+    compressedViews, originalCompressedBytes, compressedBytes,
+    originalBytes: source.byteLength, outputBytes: binary.byteLength,
+    savedBytes: source.byteLength - binary.byteLength
+  };
+}
+
+export function registerMeshoptCompression(exporter, options = {}) {
+  if (!exporter || typeof exporter.register !== 'function') {
+    throw new TypeError('A compatible GLTFExporter is required.');
+  }
+  const encoder = options.encoder || MeshoptEncoder;
+  exporter.register(writer => ({
+    afterParse: async () => {
+      const stats = await compressMeshoptWriter(writer, encoder);
+      options.onComplete?.(stats);
+    }
+  }));
+  return exporter;
+}

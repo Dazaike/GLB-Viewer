@@ -178,7 +178,7 @@
     <button id="bg-toggle" title="Toggle dark/light background">Dark</button>
     <button id="screenshot" title="Screenshot">Screenshot</button>
     <button id="file-picker-btn" title="Open GLB, glTF, OBJ or STL">Open Model</button>
-    <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="validate-model-btn" title="Run local glTF structural validation" disabled>Validate</button><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="export-obj-btn" title="Export geometry as OBJ">Export OBJ</button><button id="export-stl-btn" title="Export geometry as STL">Export STL</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
+    <button id="diagnostics-btn" title="Download local performance diagnostics">Diagnostics</button><button id="validate-model-btn" title="Run local glTF structural validation" disabled>Validate</button><label for="glb-compression" class="toolbar-control">GLB compression</label><select id="glb-compression" aria-label="GLB compression" title="Choose GLB export compression"><option value="none">None</option><option value="meshopt">Meshopt</option></select><button id="export-glb-btn" title="Export a new GLB copy">Export GLB</button><button id="export-obj-btn" title="Export geometry as OBJ">Export OBJ</button><button id="export-stl-btn" title="Export geometry as STL">Export STL</button><button id="projection-toggle" title="Switch camera projection">Perspective</button>
     <button id="orbit-preview-btn" title="Rotate the model automatically">Orbit Preview</button><button id="pan-mode-btn" title="Drag the model to reposition it">Pan</button><button id="reset-model-position-btn" title="Reset model position">Reset position</button><button id="frame-all-btn">Frame All</button><button id="view-front-btn">Front</button><button id="view-right-btn">Right</button><button id="view-top-btn">Top</button>
     <input type="file" id="file-input" accept=".glb,.gltf,.obj,.stl,.mtl,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple>
   </div>
@@ -2417,18 +2417,26 @@ window.addEventListener('keydown', (event) => {
 document.getElementById('export-glb-btn').addEventListener('click', async () => {
   if (!currentModel) { window.alert('Open a model before exporting.'); return; }
   const exportButton = document.getElementById('export-glb-btn');
+  const compressionSelect = document.getElementById('glb-compression');
   if (exportButton.disabled) return;
   exportButton.disabled = true;
+  compressionSelect.disabled = true;
   const exportRevision = dirtyRevision;
-  let restoreDisplayMode = () => { exportButton.disabled = false; };
+  let restoreDisplayMode = () => { exportButton.disabled = false; compressionSelect.disabled = false; };
 
   try {
-    // GLTFExporter is only needed for explicit exports; keep it out of startup.
+    // GLTFExporter is loaded only for explicit exports.
     const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
     const exporter = new GLTFExporter();
+    const compression = compressionSelect.value;
+    let compressionStats = null;
+    if (compression === 'meshopt') {
+      const { registerMeshoptCompression } = await import('./src/core/MeshoptCompression.js');
+      registerMeshoptCompression(exporter, { onComplete: stats => { compressionStats = stats; } });
+    }
     const displayMode = viewportWorkspace.mode;
 
-    // Export the source materials, not temporary viewport-only shading.
+    // Export source materials, not temporary viewport-only shading.
     if (displayMode !== 'material') {
       viewportWorkspace.restoreMaterials(currentModel);
       viewportWorkspace.mode = 'material';
@@ -2436,39 +2444,44 @@ document.getElementById('export-glb-btn').addEventListener('click', async () => 
     restoreDisplayMode = () => {
       if (displayMode !== 'material') viewportWorkspace.setShading(displayMode);
       exportButton.disabled = false;
+      compressionSelect.disabled = false;
     };
 
-    exporter.parse(currentModel, (result) => {
-      try {
-        const blob = new Blob([result], { type: 'model/gltf-binary' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        const base = (state.fileName || 'model').replace(/\.(glb|gltf|obj|stl)$/i, '');
-        link.download = base + '-edited.glb';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-        if (dirtyRevision === exportRevision) { isDirty = false; document.title = 'GLB Viewer'; }
-      } catch (error) {
-        console.error(error);
-        window.alert('The GLB was generated but could not be downloaded.');
-      } finally {
-        restoreDisplayMode();
+    currentModel.updateWorldMatrix(true, true);
+    const result = await exporter.parseAsync(currentModel, {
+      binary: true, onlyVisible: false, animations: currentAnimations
+    });
+    const blob = new Blob([result], { type: 'model/gltf-binary' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const base = (state.fileName || 'model').replace(/\.(glb|gltf|obj|stl)$/i, '');
+    link.download = base + (compression === 'meshopt' ? '-edited-meshopt.glb' : '-edited.glb');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (dirtyRevision === exportRevision) { isDirty = false; document.title = 'GLB Viewer'; }
+    if (compression === 'meshopt') {
+      const saved = compressionStats?.savedBytes ?? 0;
+      const percent = compressionStats?.originalBytes
+        ? Math.max(0, saved / compressionStats.originalBytes * 100).toFixed(1) : '0.0';
+      console.info('Meshopt export:', compressionStats);
+      if (!compressionStats?.compressedViews) {
+        window.alert('The model exported, but none of its eligible geometry streams became smaller with Meshopt. The GLB was saved without geometry compression.');
+      } else if (saved <= 0) {
+        window.alert('Meshopt compression completed, but the overall GLB did not become smaller because uncompressed resources dominate this model.');
+      } else {
+        console.info('Meshopt reduced the exported binary by ' + percent + '%.');
       }
-    }, (error) => {
-      console.error(error);
-      restoreDisplayMode();
-      window.alert('Export failed. See the developer console for details.');
-    }, { binary: true, onlyVisible: false, animations: currentAnimations });
+    }
   } catch (error) {
     console.error(error);
+    window.alert('GLB export failed. The original model has not been changed. See the developer console for details.');
+  } finally {
     restoreDisplayMode();
-    window.alert('Export could not be initialized. See the developer console for details.');
   }
 });
-
 
 async function exportMeshFormat(format) {
   if (!currentModel) { window.alert('Open a model before exporting.'); return; }
