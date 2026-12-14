@@ -2064,6 +2064,32 @@ if (new URLSearchParams(window.location.search).has('test')) {
 // Local MCP bridge. The launcher injects a per-session secret into this page;
 // the stdio MCP process never receives model bytes or filesystem paths.
 window.glbViewerAgent = Object.freeze({
+  controlAnimation(action,args={}) {
+    if(!animationPlayback)throw new Error('The current model has no animation clips.');
+    switch(action) {
+      case 'select':
+        if(!Number.isInteger(args.clip_index))throw new TypeError('clip_index must be an integer.');
+        animationPlayback.select(args.clip_index);break;
+      case 'play': animationPlayback.play();break;
+      case 'pause': animationPlayback.pause();break;
+      case 'stop': animationPlayback.stop();break;
+      case 'seek':
+        if(!Number.isFinite(args.time)||args.time<0)throw new TypeError('time must be a non-negative number.');
+        animationPlayback.seek(args.time);break;
+      case 'set_speed':
+        if(!Number.isFinite(args.speed)||args.speed<0.1||args.speed>2)throw new RangeError('speed must be between 0.1 and 2.');
+        animationPlayback.setSpeed(args.speed);break;
+      case 'set_loop':
+        if(!['repeat','once'].includes(args.loop))throw new TypeError('loop must be repeat or once.');
+        animationPlayback.setLoop(args.loop);break;
+      default: throw new TypeError('Unsupported animation action.');
+    }
+    syncAnimationUi();
+    const clip=currentAnimations[animationPlayback.selectedIndex];
+    return {action,clipIndex:animationPlayback.selectedIndex,clipName:clip?.name||null,
+      duration:animationPlayback.duration,time:animationPlayback.time,isPlaying:animationPlayback.isPlaying,
+      speed:animationPlayback.speed,loop:animationPlayback.loop};
+  },
   getAnimationSummary() {
     if(!currentModel)return [];
     return (currentAnimations||[]).map((clip,index)=>({
@@ -2202,6 +2228,39 @@ window.glbViewerAgent = Object.freeze({
     syncMaterialControls();saveEditorPreferences();
     return {mode};
   },
+  setMaterialProperties(identifier,materialIndex,values) {
+    if(!currentModel)throw new Error('No model is loaded.');
+    const object=sceneStore.getObject(identifier);
+    if(!object||object.userData?.editorHelper)throw new Error('Unknown or unsupported scene object.');
+    if(!Number.isInteger(materialIndex)||materialIndex<0)throw new TypeError('material_index must be a non-negative integer.');
+    const material=Array.isArray(object.material)?object.material[materialIndex]:(materialIndex===0?object.material:null);
+    if(!material)throw new Error('The requested material slot does not exist.');
+    if(!values||typeof values!=='object'||Array.isArray(values)||Object.keys(values).length===0)throw new TypeError('At least one material property is required.');
+    const properties={};
+    for(const [key,value] of Object.entries(values)) {
+      if(key==='color'||key==='emissive') {
+        if(typeof value!=='string'||!/^#[0-9a-f]{6}$/i.test(value)||!material[key]?.isColor)throw new TypeError(key+' must be a six-digit hex color supported by this material.');
+        properties[key]=new THREE.Color(value);
+      } else if(['metalness','roughness','opacity'].includes(key)) {
+        if(!Number.isFinite(value)||value<0||value>1||!Number.isFinite(material[key]))throw new TypeError(key+' must be between 0 and 1 and supported by this material.');
+        properties[key]=value;
+      } else if(key==='transparent') {
+        if(typeof value!=='boolean'||typeof material.transparent!=='boolean')throw new TypeError('transparent must be a boolean supported by this material.');
+        properties[key]=value;
+      } else {
+        throw new TypeError('Unsupported material property: '+key);
+      }
+    }
+    commandHistory.execute(new SetMaterialPropertiesCommand(material,properties));
+    let sharedUsers=0;
+    currentModel.traverse(node=>{
+      const slots=Array.isArray(node.material)?node.material:[node.material];
+      if(slots.includes(material))sharedUsers++;
+    });
+    markDirty();syncMaterialControls();updateHistoryControls();
+    return {objectId:identifier,materialIndex,name:material.name||'Unnamed material',sharedUsers,
+      properties:Object.fromEntries(Object.entries(properties).map(([key,value])=>[key,value?.isColor?'#'+value.getHexString():value]))};
+  },
   duplicateSceneObject(identifier) {
     if(!currentModel)throw new Error('No model is loaded.');
     const source=sceneStore.getObject(identifier);
@@ -2277,10 +2336,12 @@ window.glbViewerAgent = Object.freeze({
   },
   undoLastChange() { const changed=commandHistory.canUndo();if(changed)applyHistoryAction('undo');return {changed,canUndo:commandHistory.canUndo(),canRedo:commandHistory.canRedo()}; },
   redoLastChange() { const changed=commandHistory.canRedo();if(changed)applyHistoryAction('redo');return {changed,canUndo:commandHistory.canUndo(),canRedo:commandHistory.canRedo()}; },
-  exportGlbCopy() {
+  exportGlbCopy(compression='none') {
     if(!currentModel)throw new Error('No model is loaded.');
+    if(!['none','meshopt'].includes(compression))throw new TypeError('compression must be none or meshopt.');
+    document.getElementById('glb-compression').value=compression;
     document.getElementById('export-glb-btn').click();
-    return {started:true,filenameHint:'edited GLB copy'};
+    return {started:true,compression,filenameHint:'edited GLB copy'};
   }
 });
 
@@ -2289,12 +2350,13 @@ window.glbViewerAgent = Object.freeze({
   if(typeof token!=='string'||token.length!==64)return;
   const approvalFreeTools=new Set([
     'get_viewer_status','get_scene_summary','list_scene_objects','get_object_details','capture_screenshot',
-    'get_animation_summary','list_materials','select_scene_object','set_camera_preset','set_shading_mode'
+    'get_animation_summary','list_materials','control_animation','select_scene_object','set_camera_preset','set_shading_mode'
   ]);
   const methodByTool={
     get_viewer_status:'getStatus',get_scene_summary:'getSceneSummary',list_scene_objects:'listSceneObjects',
     get_animation_summary:'getAnimationSummary',list_materials:'listMaterials',
     duplicate_scene_object:'duplicateSceneObject',delete_scene_object:'deleteSceneObject',
+    set_material_properties:'setMaterialProperties',control_animation:'controlAnimation',
     get_object_details:'getObjectDetails',capture_screenshot:'captureScreenshot',
     select_scene_object:'selectSceneObject',set_camera_preset:'setCameraPreset',set_shading_mode:'setShadingMode',
     set_object_transform:'setObjectTransform',set_object_visibility:'setObjectVisibility',
@@ -2307,7 +2369,8 @@ window.glbViewerAgent = Object.freeze({
     set_object_visibility:'change object visibility',rename_scene_object:'rename a scene object',
     undo_last_change:'undo the last edit',redo_last_change:'redo the last edit',
     export_glb_copy:'export an edited GLB copy',
-    duplicate_scene_object:'duplicate a scene object',delete_scene_object:'delete a scene object'
+    duplicate_scene_object:'duplicate a scene object',delete_scene_object:'delete a scene object',
+    set_material_properties:'change material appearance',control_animation:'control animation playback'
   };
   let polling=false;
   async function sendResult(requestId,result) {
@@ -2341,6 +2404,8 @@ window.glbViewerAgent = Object.freeze({
         case 'list_materials': result=window.glbViewerAgent.listMaterials(); break;
         case 'duplicate_scene_object': result=window.glbViewerAgent.duplicateSceneObject(args.object_id); break;
         case 'delete_scene_object': result=window.glbViewerAgent.deleteSceneObject(args.object_id); break;
+        case 'set_material_properties': result=window.glbViewerAgent.setMaterialProperties(args.object_id,args.material_index,args.properties); break;
+        case 'control_animation': { const {action,...options}=args; result=window.glbViewerAgent.controlAnimation(action,options); break; }
         case 'capture_screenshot': result=window.glbViewerAgent.captureScreenshot(); break;
         case 'select_scene_object': result=window.glbViewerAgent.selectSceneObject(args.object_id); break;
         case 'set_camera_preset': result=window.glbViewerAgent.setCameraPreset(args.preset); break;
@@ -2353,7 +2418,7 @@ window.glbViewerAgent = Object.freeze({
         case 'rename_scene_object': result=window.glbViewerAgent.renameSceneObject(args.object_id,args.name); break;
         case 'undo_last_change': result=window.glbViewerAgent.undoLastChange(); break;
         case 'redo_last_change': result=window.glbViewerAgent.redoLastChange(); break;
-        case 'export_glb_copy': result=window.glbViewerAgent.exportGlbCopy(); break;
+        case 'export_glb_copy': result=window.glbViewerAgent.exportGlbCopy(args.compression); break;
         default: throw new Error('Unsupported MCP tool.');
       }
       await sendResult(requestId,{ok:true,result});
