@@ -43,7 +43,7 @@ fn run() -> io::Result<()> {
     validate_installation(&root)?;
     let model = match env::args_os().nth(1).map(PathBuf::from) {
         Some(path) => Some(path),
-        None if env::var_os("GLB_VIEWER_TEST").is_some() => None,
+        None if env::var_os("GLB_VIEWER_TEST").is_some() || !cfg!(windows) => None,
         None => {
             log_launcher(&root, "No model argument supplied; opening the native model picker.");
             match choose_model_file()? {
