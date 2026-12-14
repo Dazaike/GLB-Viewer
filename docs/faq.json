@@ -45,7 +45,7 @@
     {
       "category": "Editing & export",
       "question": "Can I edit a GLB model or export the changes?",
-      "answer": "The viewer includes focused scene adjustments such as object transforms, lighting, viewport shading and basic material appearance controls, plus export of an edited GLB copy. It is not a full modelling suite. The website demo exposes a subset of the fuller Windows desktop editor."
+      "answer": "The viewer includes focused scene adjustments such as undoable transforms, visibility, rename, hierarchy duplicate/delete/reparent, animation playback and supported PBR material edits. The Windows desktop workflow also imports OBJ/STL and exports GLB, OBJ and binary STL copies; GLB export can use optional lossless Meshopt compression. It is not a full modelling suite, and the website demo exposes a subset of the fuller Windows desktop editor."
     },
     {
       "category": "Editing & export",
