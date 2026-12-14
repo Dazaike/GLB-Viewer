@@ -8,6 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const viewer = fs.readFileSync(path.join(root, 'viewer.html'), 'utf8');
 const updater = fs.readFileSync(path.join(root, 'scripts/update-viewer.ps1'), 'utf8');
 const launcher = fs.readFileSync(path.join(root, 'launcher.rs'), 'utf8');
+const workflow = fs.readFileSync(path.join(root, '.github/workflows/windows-installer.yml'), 'utf8');
+const installer = fs.readFileSync(path.join(root, 'installer/GLB-Viewer.iss'), 'utf8');
 
 test('the staged updater bundle contains every direct local module imported by viewer.html', () => {
   const assetBlock = updater.match(/\$assets\s*=\s*@\(([\s\S]*?)\n\s*\)/);
@@ -65,10 +67,14 @@ test('OBJ, MTL and STL import/export modules are included in the immutable updat
   ]) assert.ok(updater.includes("'" + asset + "'"), 'updater does not stage ' + asset);
 });
 
-test('legacy update bundles without a matching commit marker are ignored and rebuilt', () => {
+test('cached viewer updates must be at least as new as the installed build', () => {
+  assert.match(launcher, /build-info\.txt/);
+  assert.match(launcher, /bundle_timestamp < installed_timestamp/);
   assert.match(launcher, /bundle-version\.txt/);
-  assert.match(launcher, /bundle_version\.trim\(\) != commit/);
-  assert.match(updater, /bundleVersionPath = Join-Path \$bundleRoot 'bundle-version\.txt'/);
-  assert.match(updater, /bundleVersion -eq \$commitSha/);
-  assert.match(updater, /WriteAllText\(\(Join-Path \$stageRoot 'bundle-version\.txt'\)/);
+  assert.match(updater, /\$commitTimestamp = \[DateTimeOffset\]::Parse/);
+  assert.match(updater, /\$expectedBundleVersion/);
+  assert.match(updater, /WriteAllText\(\(Join-Path \$stageRoot 'bundle-version\.txt'/);
+  assert.match(workflow, /Generate installed build metadata/);
+  assert.match(workflow, /git show -s --format=%ct/);
+  assert.match(installer, /build-info\.txt/);
 });
