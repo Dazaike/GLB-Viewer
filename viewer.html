@@ -224,7 +224,7 @@
         <div id="selected-name">Nothing selected</div>
       </section>
       <section class="workspace-view" data-view="objects" hidden>
-        <h3>Hierarchy</h3><div id="outliner-actions"><button id="rename-object-btn" type="button">Rename</button><button id="delete-object-btn" type="button">Delete</button></div><input id="outliner-search" type="search" placeholder="Filter objects…" aria-label="Filter objects" style="width:100%;padding:8px;margin-bottom:8px"><div id="object-list"><span id="empty-scene">Open a model to inspect its objects.</span></div>
+        <h3>Hierarchy</h3><div id="outliner-actions"><button id="rename-object-btn" type="button">Rename</button><button id="duplicate-object-btn" type="button">Duplicate</button><button id="delete-object-btn" type="button">Delete</button></div><input id="outliner-search" type="search" placeholder="Filter objects…" aria-label="Filter objects" style="width:100%;padding:8px;margin-bottom:8px"><div id="object-list"><span id="empty-scene">Open a model to inspect its objects.</span></div>
         <p id="scene-hint">Select an object in the list or click it directly in the viewport.</p>
       </section>
       <section class="workspace-view" data-view="transform" hidden>
@@ -1186,7 +1186,8 @@ document.getElementById('view-front-btn').addEventListener('click',()=>frameView
 document.getElementById('view-right-btn').addEventListener('click',()=>frameViewport(()=>viewportWorkspace.preset('right')));
 document.getElementById('view-top-btn').addEventListener('click',()=>frameViewport(()=>viewportWorkspace.preset('top')));
 document.getElementById('rename-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(object)renameObject(object);});
-document.getElementById('delete-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(!object)return;if(!window.confirm('Delete '+(object.name||object.type)+'?'))return;commandHistory.execute(new RemoveObjectCommand(sceneStore,object.uuid));selectedIds.clear();selectObject(null);markDirty();refreshObjectList();updateHistoryControls();updateSelectionPanel();});
+document.getElementById('duplicate-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(!object)return;try{window.glbViewerAgent.duplicateSceneObject(object.uuid);}catch(error){window.alert(error.message||'Could not duplicate this object.');}});
+document.getElementById('delete-object-btn').addEventListener('click',()=>{const object=sceneStore.getSelection();if(!object)return;if(!window.confirm('Delete '+(object.name||object.type)+' and its children?'))return;try{window.glbViewerAgent.deleteSceneObject(object.uuid);}catch(error){window.alert(error.message||'Could not delete this object.');}});
 document.getElementById('outliner-search').addEventListener('input',e=>{
   const q=e.target.value.trim().toLowerCase();
   document.querySelectorAll('.scene-row').forEach(row=>{row.hidden=!row.dataset.objectName.includes(q);});
