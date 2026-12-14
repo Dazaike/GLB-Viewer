@@ -121,7 +121,9 @@
       "get_animation_summary",
       "list_materials",
       "duplicate_scene_object",
-      "delete_scene_object"
+      "delete_scene_object",
+      "control_animation",
+      "set_material_properties"
     ],
     "readOnlyByDefault": true,
     "mutationsRequireViewerConfirmation": true,
