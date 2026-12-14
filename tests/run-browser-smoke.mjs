@@ -45,6 +45,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', async message => {
+    if (message.text().includes('Meshopt export:')) {
+      try { console.log('Meshopt export stats:', await message.args()[1].jsonValue()); } catch {}
+    }
+  });
   await page.goto(`http://127.0.0.1:${address.port}/tests/browser/scene-editor-smoke.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
     () => ['passed', 'failed'].includes(document.body.dataset.testStatus),
