@@ -92,6 +92,14 @@ jobs:
         run: rustc launcher.rs -O -o launcher.exe
       - name: Test Windows launcher lifecycle and Open With behavior
         run: node tests/test-launcher.js
+      - name: Install Playwright Chromium for browser smoke tests
+        shell: pwsh
+        run: |
+          npm init -y
+          npm install --no-save --package-lock=false playwright
+          npx playwright install chromium
+      - name: Run browser scene-editor and Meshopt export smoke tests
+        run: node tests/run-browser-smoke.mjs
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Build installer

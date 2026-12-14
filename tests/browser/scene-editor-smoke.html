@@ -58,7 +58,7 @@
 
     function countObjects(root) {
       let count = 0;
-      root.traverse(() => count++);
+      root.traverse(node => { if (!node.userData?.editorHelper) count++; });
       return count;
     }
 
@@ -143,7 +143,7 @@
         if (!original) throw new Error('Could not resolve the first scene object.');
         const countBefore = countObjects(api.currentModel);
         let subtreeSize = 0;
-        original.traverse(() => subtreeSize++);
+        original.traverse(node => { if (!node.userData?.editorHelper) subtreeSize++; });
         originalRow.querySelector('.duplicate-object').click();
         const duplicate = api.sceneStore.getSelection();
         if (!duplicate || duplicate === original) throw new Error('Duplicate action did not select a copy.');
