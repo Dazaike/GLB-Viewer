@@ -48,7 +48,7 @@ test('file picker and drag/drop route supported formats while GLB export remains
   assert.match(viewer, /accept="\.glb,\.gltf,\.obj,\.stl,\.mtl/);
   assert.match(viewer, /detectModelFormat\(file\.name\)/);
   assert.match(viewer, /loadModelFromMeshFile\(file, files, format\)/);
-  assert.match(viewer, /link\.download = base \+ '-edited\.glb'/);
+  assert.match(viewer, /link\.download = base \+ \(compression === 'meshopt' \? '-edited-meshopt\.glb' : '-edited\.glb'\)/);
 });
 
 test('mesh exporters refresh world transforms before serializing the edited model', () => {
