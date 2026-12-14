@@ -64,3 +64,11 @@ test('OBJ, MTL and STL import/export modules are included in the immutable updat
     'src/core/ModelFormatSupport.js'
   ]) assert.ok(updater.includes("'" + asset + "'"), 'updater does not stage ' + asset);
 });
+
+test('legacy update bundles without a matching commit marker are ignored and rebuilt', () => {
+  assert.match(launcher, /bundle-version\\.txt/);
+  assert.match(launcher, /bundle_version\\.trim\\(\\) != commit/);
+  assert.match(updater, /bundleVersionPath = Join-Path \\$bundleRoot 'bundle-version\\.txt'/);
+  assert.match(updater, /bundleVersion -eq \\$commitSha/);
+  assert.match(updater, /WriteAllText\\(\\(Join-Path \\$stageRoot 'bundle-version\\.txt'\\)/);
+});
