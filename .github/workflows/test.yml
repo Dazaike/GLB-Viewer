@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/discovery-performance-agent-layer]
   push:
-    branches: [main, feat/remote-mcp-transport]
+    branches: [main, feat/remote-mcp-transport, fix/desktop-launch-bootstrap]
 
 jobs:
   windows-launcher:
