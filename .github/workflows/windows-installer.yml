@@ -16,6 +16,20 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - '.github/workflows/windows-installer.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'installer/**'
+      - 'launcher.rs'
+      - 'viewer.html'
+      - 'src/**'
+      - 'three/**'
+      - 'sample/**'
+      - 'mcp-server.mjs'
+      - 'mcp-http-server.mjs'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/windows-installer.yml'
   workflow_dispatch:
     inputs:
       release_version:
