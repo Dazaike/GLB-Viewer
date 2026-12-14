@@ -129,7 +129,7 @@ test('concurrent HTTP clients may reuse JSON-RPC IDs without response collisions
     const responses = await Promise.all([request(), request()]);
     const responseBodies = await Promise.all(responses.map(response => response.text()));
     assert.deepEqual(responses.map(response => response.status), [200, 200], responseBodies.join(' | '));
-    const payloads = await Promise.all(responses.map(response => response.json()));
+    const payloads = responseBodies.map(body => JSON.parse(body));
     assert.deepEqual(payloads.map(payload => payload.id), [
       'same-client-local-id',
       'same-client-local-id'
