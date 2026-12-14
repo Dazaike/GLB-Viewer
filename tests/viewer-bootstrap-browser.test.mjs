@@ -21,7 +21,7 @@ const mime = new Map([
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url || '/', 'http://127.0.0.1');
-    if (url.pathname === '/__heartbeat') {
+    if (url.pathname === '/__heartbeat' || url.pathname === '/favicon.ico') {
       response.writeHead(204);
       response.end();
       return;
@@ -71,7 +71,15 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.stack || error.message));
     page.on('console', message => {
-      if (message.type() === 'error') errors.push('console: ' + message.text());
+      if (message.type() === 'error' && !message.text().includes('status of 404 (Not Found)')) {
+        errors.push('console: ' + message.text());
+      }
+    });
+    page.on('response', response => {
+      const pathname = new URL(response.url()).pathname;
+      if (!response.ok() && pathname !== '/__model' && pathname !== '/favicon.ico') {
+        errors.push('HTTP ' + response.status() + ': ' + response.url());
+      }
     });
     page.on('requestfailed', request => errors.push('request failed: ' + request.url() + ' — ' + request.failure()?.errorText));
     await page.goto(`http://127.0.0.1:${address.port}/viewer.html?${query}`, { waitUntil: 'domcontentloaded' });
