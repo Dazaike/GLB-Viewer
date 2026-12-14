@@ -49,15 +49,34 @@ The current Phase 4A implementation adds format interoperability to the full loc
 - Keep GLB export as the common conversion target when the source format is OBJ or STL.
 - Keep animation and richer glTF material data on the GLB/glTF path; OBJ/STL exports are geometry-only.
 
-## Phase 4B — compressed GLB export and agent workflows
+## Phase 4B — compressed GLB export
 
 The current v1.1.0 candidate adds:
 - Opt-in, lossless `EXT_meshopt_compression` export for eligible vertex attributes, triangle/index streams, and animation accessors.
 - An offline Meshopt v0.18 encoder matched to the bundled decoder, run in a module worker to avoid blocking the viewer UI.
 - Round-trip decoding and Khronos glTF Validator checks for generated compressed GLBs.
-- A 20-tool local MCP surface, including animation and material inspection, animation playback control, supported PBR edits, duplicate/delete, and compression-selectable export. Model edits and exports remain approval-gated; playback and inspection remain view-only.
 
 Meshopt is the compressed export mode in this release. Draco and KTX2/Basis remain supported import/decode paths; compressed Draco/KTX2 export is not claimed.
+
+## Phase 4C — local MCP and agent workflows
+
+The current candidate expands the private local MCP surface to 20 tools:
+- Read-only scene, object, animation and material inspection, plus on-demand viewport screenshots.
+- View-only camera, shading, selection and animation playback controls.
+- Approval-gated transforms, visibility, rename, PBR material edits, duplicate/delete, undo/redo and GLB copy export with optional Meshopt compression.
+- The existing authenticated loopback bridge and optional loopback-only Streamable HTTP transport remain the security boundary. No public hosted MCP endpoint or arbitrary filesystem/shell tools are introduced.
+
+The browser demo remains a separate same-page API; this release does not claim that it is an MCP host.
+
+## Phase 4D — scoped V2 editor workflows
+
+The current candidate implements and tests a focused set of V2 editor workflows:
+- Undoable scene commands for transforms, visibility, rename, material edits, object duplication/deletion and hierarchy reparenting.
+- Drag-and-drop scene hierarchy editing with world-transform preservation for standard TRS hierarchies.
+- Animation clip inspection and playback controls.
+- Workspace/editor foundations, browser smoke coverage and Windows packaged-app validation.
+
+This does not complete all of V2. Timeline authoring, advanced mesh modeling, physics/simulation, plugin/runtime architecture and ecosystem workflows remain future work.
 
 ## Physical-device acceptance gate
 
