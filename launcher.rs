@@ -556,7 +556,7 @@ fn handle_request(
                 Some(mut bytes) => {
                     let mime_path = overlay_target.as_ref().filter(|overlay| overlay.is_file()).unwrap_or(&target);
                     if path == "/viewer.html" {
-                        let html = String::from_utf8_lossy(&bytes).replace("__GLB_VIEWER_AGENT_TOKEN__", &agent_bridge.lock().map(|bridge| bridge.token.clone()).unwrap_or_default());
+                        let html = String::from_utf8_lossy(&bytes).replace("__GLB_VIEWER_AGENT_TOKEN_VALUE__", &agent_bridge.lock().map(|bridge| bridge.token.clone()).unwrap_or_default());
                         bytes = html.into_bytes();
                     }
                     ("200 OK", mime_type(mime_path), bytes)
