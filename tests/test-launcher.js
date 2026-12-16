@@ -134,7 +134,7 @@ function rawGet(port, requestTarget) {
       standaloneSessionFile = path.join(sessionDir, String(port) + '.json');
       let session = null;
       try { session = JSON.parse(fs.readFileSync(standaloneSessionFile, 'utf8')); } catch {}
-      const tokenAssignment = pageHtml.match(/<script>(window\\.__GLB_VIEWER_AGENT_TOKEN__\\s*=\\s*"[^"]*";)<\\/script>/);
+      const tokenAssignment = pageHtml.match(/<script>(window\.__GLB_VIEWER_AGENT_TOKEN__\s*=\s*"[^"]*";)<\/script>/);
       let tokenScriptParses = false;
       if (tokenAssignment) {
         try { new vm.Script(tokenAssignment[1]); tokenScriptParses = true; } catch {}
