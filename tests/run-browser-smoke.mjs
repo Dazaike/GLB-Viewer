@@ -15,6 +15,14 @@ const mime = new Map([
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url || '/', 'http://127.0.0.1');
+    // The real desktop launcher owns this heartbeat route. The static browser
+    // harness has no launcher process, so answer it locally instead of logging
+    // an expected 404 as a viewer console failure.
+    if (url.pathname === '/__heartbeat') {
+      response.writeHead(204);
+      response.end();
+      return;
+    }
     const pathname = decodeURIComponent(url.pathname === '/' ? '/viewer.html' : url.pathname);
     const file = path.resolve(root, '.' + pathname);
     if (file !== root && !file.startsWith(root + path.sep)) {
