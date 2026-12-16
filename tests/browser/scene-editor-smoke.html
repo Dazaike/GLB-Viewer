@@ -180,7 +180,8 @@
         const originalCreateElement = doc.createElement.bind(doc);
         const originalAlert = win.alert;
         let downloadUrl = null;
-        let alertMessage = null;
+        let workerCreated = false;
+        const OriginalWorker = win.Worker;
         doc.createElement = tag => {
           const element = originalCreateElement(tag);
           if (tag.toLowerCase() === 'a') {
@@ -190,18 +191,27 @@
           }
           return element;
         };
-        win.alert = message => { alertMessage = String(message); };
+        win.Worker = class extends OriginalWorker {
+          constructor(...args) {
+            workerCreated = true;
+            super(...args);
+          }
+        };
         try {
           select.value = 'meshopt';
-          doc.getElementById('export-glb-btn').click();
-          const started = Date.now();
-          while (!downloadUrl && Date.now() - started < 30000) await new Promise(resolve => setTimeout(resolve, 100));
+          const exportResult = await api.exportGlb('meshopt');
+          if (!exportResult?.downloadTriggered) throw new Error('Export completed without reporting a download.');
+          if (!exportResult.compressionStats?.compressedViews) {
+            throw new Error('Meshopt worker produced no compressed buffer views: ' + JSON.stringify(exportResult.compressionStats));
+          }
+          if (!workerCreated) throw new Error('Meshopt compression did not create a Web Worker.');
         } finally {
           doc.createElement = originalCreateElement;
+          win.Worker = OriginalWorker;
           win.alert = originalAlert;
           select.value = originalCompression;
         }
-        if (!downloadUrl) throw new Error(alertMessage || 'Meshopt export did not trigger a GLB download.');
+        if (!downloadUrl) throw new Error('Meshopt export completed but did not invoke the GLB download link.');
         const bytes = new Uint8Array(await win.fetch(downloadUrl).then(response => response.arrayBuffer()));
         const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         if (header.getUint32(0, true) !== 0x46546c67) throw new Error('Export did not produce a GLB container.');
