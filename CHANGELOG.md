@@ -1,3 +1,8 @@
+## [v1.1.2] — 2026-12-17
+
+- Fixes Windows desktop startup by separating the MCP session-token value placeholder from the JavaScript token property name, preventing invalid injected JavaScript.
+- Adds a packaged-launcher regression assertion that validates the served token assignment and parses it as JavaScript.
+
 ## [v1.1.0] — 2026-12-14
 
 - Adds OBJ and STL import to the Windows desktop viewer, including OBJ companion MTL parsing and local texture/resource mapping; adds OBJ and binary STL geometry export. GLB remains the common interchange target for richer material and animation data.
