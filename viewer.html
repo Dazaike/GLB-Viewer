@@ -2138,6 +2138,10 @@ if (new URLSearchParams(window.location.search).has('test')) {
     refreshObjectList,
     updateSelectionPanel,
     applyHistoryAction,
+    exportGlb(compression = 'none') {
+      if (!['none', 'meshopt'].includes(compression)) throw new TypeError('compression must be none or meshopt.');
+      return runGlbExport(compression, { throwOnError: true });
+    },
   });
 }
 
