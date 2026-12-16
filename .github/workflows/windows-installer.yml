@@ -84,10 +84,33 @@ jobs:
           "tag=v$version" >> $env:GITHUB_OUTPUT
       - name: Validate browser demo tools
         run: node tests/test-demo-tools.js
+      - name: Validate updater PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/update-viewer.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { throw ($errors | Format-List | Out-String) }
       - name: Test authenticated Streamable HTTP MCP transport
         run: node tests/mcp-http-server.test.js
       - name: Test local MCP tool manifest and approval boundaries
         run: node tests/test-mcp-server.js
+      - name: Generate installed build metadata
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $commit = $env:GITHUB_SHA
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $commitData = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/commits/$commit" -Headers $headers
+          $timestamp = [DateTimeOffset]::Parse([string]$commitData.commit.committer.date).ToUnixTimeSeconds()
+          if ($timestamp -le 0) { throw 'Could not resolve installed build timestamp.' }
+          $buildInfo = $commit + [Environment]::NewLine + $timestamp + [Environment]::NewLine
+          [System.IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'build-info.txt'), $buildInfo, [System.Text.Encoding]::ASCII)
       - name: Build Windows launcher
         run: rustc launcher.rs -O -o launcher.exe
       - name: Test Windows launcher lifecycle and Open With behavior
@@ -98,6 +121,8 @@ jobs:
           npm init -y
           npm install --no-save --package-lock=false playwright
           npx playwright install chromium
+      - name: Test desktop startup and Open GLB recovery without a model
+        run: node tests/viewer-bootstrap-browser.test.mjs
       - name: Run browser scene-editor and Meshopt export smoke tests
         run: node tests/run-browser-smoke.mjs
       - name: Install Inno Setup
@@ -118,6 +143,7 @@ jobs:
 
           $requiredFiles = @(
             "launcher.exe",
+            "build-info.txt",
             "viewer.html",
             "mcp-server.mjs",
             "mcp-http-server.mjs",
@@ -137,6 +163,13 @@ jobs:
             $path = Join-Path $installDir $relative
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
               throw "Installed package is missing required file: $relative"
+            }
+            if ($relative -eq "build-info.txt") {
+              $buildInfoLines = @(Get-Content -LiteralPath $path)
+              if ($buildInfoLines.Count -lt 2 -or $buildInfoLines[0] -notmatch '^[0-9a-f]{40}$' -or $buildInfoLines[1] -notmatch '^[0-9]+$') {
+                throw "Installed package contains invalid build metadata."
+              }
+              continue
             }
             if ((Get-Item -LiteralPath $path).Length -lt 80) {
               throw "Installed package contains an unexpectedly small file: $relative"

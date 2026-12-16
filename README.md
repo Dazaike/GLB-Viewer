@@ -36,9 +36,9 @@ The Windows desktop workflow registers GLB Viewer as an **Open With** option for
 2. Run the installer and approve the Windows installation prompt.
 3. Right-click a `.glb` file and choose **Open With → GLB Viewer**. You can also launch GLB Viewer from the Start menu.
 
-The installer includes the Windows launcher, viewer, Three.js runtime files, and sample model. It registers the `.glb` Open With option and includes a standard Windows uninstaller.
+The installer includes the Windows launcher, viewer, Three.js runtime files, and sample model. It registers the `.glb` Open With option and includes a standard Windows uninstaller. The launcher also checks cached viewer bundles against the installed build timestamp, so an older update cache cannot override a newer installation.
 
-The launcher starts a local viewer session and opens it in your default browser. If you open a model through Windows **Open With**, that selected model is served from a loopback-only local HTTP server; it is not uploaded to a remote service. Starting GLB Viewer from the Start menu opens the viewer without requiring a model first. The local server exits after the viewer stops renewing its session heartbeat. Review the [privacy notice](docs/privacy.html) before installing.
+The launcher starts a local viewer session and opens it in your default browser. If you open a model through Windows **Open With**, that selected model is served from a loopback-only local HTTP server; it is not uploaded to a remote service. Starting GLB Viewer from the Start menu opens the Windows model picker. Choose a GLB or glTF file to continue; canceling closes the launcher without starting an empty viewer session. The local server exits after the viewer stops renewing its session heartbeat. Review the [privacy notice](docs/privacy.html) before installing.
 
 ### Try the browser viewer
 

@@ -8,6 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const viewer = fs.readFileSync(path.join(root, 'viewer.html'), 'utf8');
 const updater = fs.readFileSync(path.join(root, 'scripts/update-viewer.ps1'), 'utf8');
 const launcher = fs.readFileSync(path.join(root, 'launcher.rs'), 'utf8');
+const workflow = fs.readFileSync(path.join(root, '.github/workflows/windows-installer.yml'), 'utf8');
+const installer = fs.readFileSync(path.join(root, 'installer/GLB-Viewer.iss'), 'utf8');
 
 test('the staged updater bundle contains every direct local module imported by viewer.html', () => {
   const assetBlock = updater.match(/\$assets\s*=\s*@\(([\s\S]*?)\n\s*\)/);
@@ -63,4 +65,18 @@ test('OBJ, MTL and STL import/export modules are included in the immutable updat
     'three/examples/jsm/exporters/STLExporter.js',
     'src/core/ModelFormatSupport.js'
   ]) assert.ok(updater.includes("'" + asset + "'"), 'updater does not stage ' + asset);
+});
+
+test('cached viewer updates must be at least as new as the installed build', () => {
+  assert.match(launcher, /build-info\.txt/);
+  assert.match(launcher, /bundle_timestamp < installed_timestamp/);
+  assert.match(launcher, /bundle-version\.txt/);
+  assert.match(updater, /\$commitTimestamp = \[DateTimeOffset\]::Parse/);
+  assert.match(updater, /\$expectedBundleVersion/);
+  assert.match(updater, /WriteAllText\(\(Join-Path \$stageRoot 'bundle-version\.txt'/);
+  assert.ok(updater.includes('"$commitSha`n$commitTimestamp`n"'), 'bundle marker must include the commit timestamp');
+  assert.match(workflow, /Generate installed build metadata/);
+  assert.match(workflow, /api\.github\.com\/repos\/\$env:GITHUB_REPOSITORY\/commits\/\$commit/);
+  assert.match(workflow, /commitData\.commit\.committer\.date/);
+  assert.match(installer, /build-info\.txt/);
 });
