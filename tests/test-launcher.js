@@ -1,4 +1,5 @@
 const fs = require('fs');
+const vm = require('vm');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
@@ -133,7 +134,14 @@ function rawGet(port, requestTarget) {
       standaloneSessionFile = path.join(sessionDir, String(port) + '.json');
       let session = null;
       try { session = JSON.parse(fs.readFileSync(standaloneSessionFile, 'utf8')); } catch {}
-      if (session && /^[a-f0-9]{64}$/.test(session.token) && page.body.toString().includes(session.token)) {
+      const tokenAssignment = pageHtml.match(/<script>(window\\.__GLB_VIEWER_AGENT_TOKEN__\\s*=\\s*"[^"]*";)<\\/script>/);
+      let tokenScriptParses = false;
+      if (tokenAssignment) {
+        try { new vm.Script(tokenAssignment[1]); tokenScriptParses = true; } catch {}
+      }
+      if (session && /^[a-f0-9]{64}$/.test(session.token)
+        && pageHtml.includes('window.__GLB_VIEWER_AGENT_TOKEN__ = "' + session.token + '";')
+        && tokenScriptParses) {
         pass('launcher creates a per-session secret and injects it only into the local viewer page');
         const denied = await request(port, 'GET', '/__agent/next');
         if (denied.status === 403) pass('MCP bridge rejects unauthenticated requests');
