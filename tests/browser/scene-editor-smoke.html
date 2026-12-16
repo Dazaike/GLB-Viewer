@@ -177,20 +177,23 @@
       await reportAsync('Meshopt GLB export uses the worker and writes the required extension', async () => {
         const select = doc.getElementById('glb-compression');
         const originalCompression = select.value;
-        const originalCreateElement = doc.createElement.bind(doc);
         const originalAlert = win.alert;
         let downloadUrl = null;
+        let downloadName = null;
+        let alertMessage = null;
         let workerCreated = false;
         const OriginalWorker = win.Worker;
-        doc.createElement = tag => {
-          const element = originalCreateElement(tag);
-          if (tag.toLowerCase() === 'a') {
-            element.click = () => {
-              if (element.download?.endsWith('.glb')) downloadUrl = element.href;
-            };
-          }
-          return element;
+        // Observe the real anchor activation instead of replacing document.createElement.
+        // Replacing createElement can miss anchors created by exporter code in another
+        // realm and makes this test report a false "no download" failure.
+        const captureDownload = event => {
+          const anchor = event.target?.closest?.('a[download]');
+          if (!anchor || !anchor.download?.toLowerCase().endsWith('.glb')) return;
+          downloadUrl = anchor.href;
+          downloadName = anchor.download;
+          event.preventDefault();
         };
+        doc.addEventListener('click', captureDownload, true);
         win.Worker = class extends OriginalWorker {
           constructor(...args) {
             workerCreated = true;
@@ -206,19 +209,20 @@
           }
           if (!workerCreated) throw new Error('Meshopt compression did not create a Web Worker.');
         } finally {
-          doc.createElement = originalCreateElement;
+          doc.removeEventListener('click', captureDownload, true);
           win.Worker = OriginalWorker;
           win.alert = originalAlert;
           select.value = originalCompression;
         }
-        if (!downloadUrl) throw new Error('Meshopt export completed but did not invoke the GLB download link.');
+        if (!downloadUrl || !downloadName) throw new Error('Meshopt export completed but no .glb download anchor was activated. filename=' + (downloadName || 'none') + ' alert=' + (alertMessage || 'none'));
+        if (!downloadName.endsWith('-edited-meshopt.glb')) throw new Error('Unexpected Meshopt export filename: ' + downloadName);
         const bytes = new Uint8Array(await win.fetch(downloadUrl).then(response => response.arrayBuffer()));
         const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         if (header.getUint32(0, true) !== 0x46546c67) throw new Error('Export did not produce a GLB container.');
         const jsonLength = header.getUint32(12, true);
         const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)).trim());
         const compressedViews = (json.bufferViews || []).filter(view => view.extensions?.EXT_meshopt_compression);
-        if (!json.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('The GLB did not declare required Meshopt compression. used=' + JSON.stringify(json.extensionsUsed) + ' required=' + JSON.stringify(json.extensionsRequired) + ' compressedViews=' + compressedViews.length + ' notice=' + (alertMessage || 'none'));
+        if (!json.extensionsRequired?.includes('EXT_meshopt_compression')) throw new Error('The GLB did not declare required Meshopt compression. used=' + JSON.stringify(json.extensionsUsed) + ' required=' + JSON.stringify(json.extensionsRequired) + ' compressedViews=' + compressedViews.length + ' alert=' + (alertMessage || 'none'));
         if (!compressedViews.length) throw new Error('No compressed buffer views were written.');
 
       });
