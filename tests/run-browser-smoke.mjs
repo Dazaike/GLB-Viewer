@@ -46,6 +46,10 @@ try {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', async message => {
+    if (message.type() === 'error') {
+      const frameUrl = message.location()?.url || 'unknown frame';
+      pageErrors.push('console error in ' + frameUrl + ': ' + message.text());
+    }
     if (message.text().includes('Meshopt export:')) {
       try { console.log('Meshopt export stats:', await message.args()[1].jsonValue()); } catch {}
     }
