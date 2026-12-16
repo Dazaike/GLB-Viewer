@@ -194,6 +194,7 @@
           event.preventDefault();
         };
         doc.addEventListener('click', captureDownload, true);
+        win.alert = message => { alertMessage = String(message); };
         win.Worker = class extends OriginalWorker {
           constructor(...args) {
             workerCreated = true;
@@ -232,10 +233,12 @@
     } catch (error) {
       status.textContent = 'Smoke tests stopped: ' + error.message;
       document.body.dataset.testStatus = 'failed';
-      const row = document.createElement('li');
-      row.className = 'fail';
-      row.textContent = 'Setup — FAIL: ' + error.message;
-      results.append(row);
+      if (![...results.children].some(row => row.classList.contains('fail'))) {
+        const row = document.createElement('li');
+        row.className = 'fail';
+        row.textContent = 'Setup — FAIL: ' + error.message;
+        results.append(row);
+      }
     }
   </script>
 </body>
