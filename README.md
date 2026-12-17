@@ -60,8 +60,8 @@ The project website also includes a browser-based preview. Open the [GLB Viewer 
 | macOS/Linux browser viewing through `viewer.html` | Available in a modern Chrome/Edge browser |
 | Native Android, iOS, macOS, or Linux app / **Open With** integration | Not available |
 | Scene tools (selection, visibility, transforms, lighting, shading and supported PBR material edits) | Available; focused editor, not a full modeling suite |
-| Hierarchy duplicate/delete/reparent and undoable scene commands | Available in the v1.1.0 candidate |
-| Animation clip inspection and playback controls | Available in the v1.1.0 candidate; timeline authoring remains future work |
+| Hierarchy duplicate/delete/reparent and undoable scene commands | Available in v1.1.2 |
+| Animation clip inspection and playback controls | Available in v1.1.2; timeline authoring remains future work |
 | Export edited GLB copy | Available; optional lossless Meshopt compression for eligible geometry and animation streams |
 | Undo/redo history, diagnostics and command search | Available in the Windows desktop viewer; browser demo does not mirror every desktop workflow |
 | Plugin runtime, physics/simulation and advanced modeling | Not implemented; research/future scope |
