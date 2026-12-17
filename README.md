@@ -9,7 +9,7 @@
 **Need to open a 3D model without launching a heavyweight 3D suite? Open it in GLB Viewer.**  
 Rotate, zoom, and inspect your GLB in Chrome—without importing it into Blender or uploading your model.
 
-GLB Viewer is a focused, open-source 3D model viewer for quick inspection and light editing of 3D assets. The full local viewer supports **GLB, glTF, OBJ, and STL** files; OBJ imports can also use companion MTL files and selected local textures. The website demo currently remains focused on GLB/glTF.
+GLB Viewer is a focused, open-source 3D model viewer for quick inspection and light editing of 3D assets. The full Windows viewer supports **GLB, glTF, OBJ, and STL** files; OBJ imports can also use companion MTL files and selected local textures. The website demo currently remains focused on GLB/glTF.
 
 ## See it in action
 
@@ -74,17 +74,17 @@ The browser viewer is the quickest way to preview a model on supported browsers 
 
 ## Roadmap
 
-The current v1.1.0 candidate builds on the first scene-editing layer with undoable hierarchy operations, supported PBR material edits, animation playback controls, MCP workflows and optional Meshopt compression. The editor remains intentionally focused rather than attempting to recreate all of Blender.
+The current stable release is **v1.1.2**. It includes undoable hierarchy operations, supported PBR material edits, animation playback controls, 20 local MCP tools and optional lossless Meshopt compression for eligible GLB data. The editor remains intentionally focused rather than attempting to recreate all of Blender.
 
-V2 is still in progress, not complete. Deeper animation timeline authoring, physics/simulation, advanced mesh modeling, plugin/runtime architecture and ecosystem workflows remain future work and require separate validation. The current candidate delivers a useful scoped editing milestone; it does not claim that every V2 workstream is finished.
+V2 is still in progress, not complete. Deeper animation timeline authoring, physics/simulation, advanced mesh modeling, plugin/runtime architecture and ecosystem workflows remain future work and require separate validation. The current release delivers a useful scoped editing milestone; it does not claim that every V2 workstream is finished.
 
 See [ROADMAP.md](ROADMAP.md) for the current direction and remaining scope. We are also investigating a genuinely lightweight native runtime in [issue #42](https://github.com/VeloraTech/GLB-Viewer/issues/42) and welcome architecture feedback and collaborators.
 
 ## Privacy
 
-The desktop viewer is designed to read the file you explicitly open on your computer. The browser demo renders a file selected in your browser tab and does not provide a model-upload endpoint. The website itself still loads web resources, and its privacy notice explains those requests and the current analytics configuration.
+The desktop viewer is designed to read the file you explicitly open on your computer. The browser demo renders a file selected in your browser tab and does not provide a model-upload endpoint. The website itself still loads web resources and uses GoatCounter for aggregate page views and generic interaction counts. Analytics does not receive model contents, filenames, local paths, file sizes, thumbnails or FAQ search text.
 
-Read the full [Privacy Notice](docs/privacy.html). See [Analytics setup](docs/ANALYTICS_SETUP.md) for privacy-conscious aggregate measurement and [MCP integration](docs/mcp-setup.md) to connect an AI client to the Windows desktop viewer.
+Read the full [Privacy Notice](docs/privacy.html). The website uses GoatCounter for aggregate page views and generic interaction counts; see the [Privacy Notice](docs/privacy.html) and [Analytics setup](docs/ANALYTICS_SETUP.md) for exactly what is and is not collected. See and [MCP integration](docs/mcp-setup.md) to connect an AI client to the Windows desktop viewer.
 
 See [Performance measurement and large-model validation](docs/performance-benchmarks.md) for local diagnostics and a repeatable large-GLB test protocol.
 
