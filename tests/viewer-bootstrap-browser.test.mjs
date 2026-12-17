@@ -107,11 +107,18 @@ try {
     const errorOverlay = await page.locator('#error').evaluate(element => getComputedStyle(element).display !== 'none');
     if (!errorOverlay) throw new Error('Expected the missing-model startup to show the model error state.');
 
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.locator('#file-picker-btn').click()
-    ]);
-    await chooser.setFiles(samplePath);
+    // Verify the toolbar button invokes the hidden file input, then assign the
+    // fixture directly. Waiting for Chromium's native filechooser event is
+    // flaky in headless Windows CI (the same workflow can pass on PR and fail
+    // on the subsequent push despite identical source).
+    await page.locator('#file-input').evaluate(input => {
+      input.addEventListener('click', () => {
+        window.__GLB_VIEWER_FILE_PICKER_OPENED__ = true;
+      }, { once: true });
+    });
+    await page.locator('#file-picker-btn').click();
+    await page.waitForFunction(() => window.__GLB_VIEWER_FILE_PICKER_OPENED__ === true);
+    await page.locator('#file-input').setInputFiles(samplePath);
     await page.waitForFunction(() => Boolean(window.__GLB_VIEWER_TEST__?.currentModel), null, { timeout: 30000 });
     if (errors.length) throw new Error('Open GLB after an empty startup emitted browser errors: ' + errors.join(' | '));
     console.log('PASS: Open GLB remains usable when startup has no model and loads a chosen file.');
