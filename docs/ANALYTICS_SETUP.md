@@ -9,7 +9,7 @@ The site is connected to the project's GoatCounter instance:
 - Script: https://gc.zgo.at/count.js
 - Loader: `docs/analytics.js`
 
-The loader is included by the homepage and privacy notice. It sends page views through GoatCounter; the site adapter in `docs/script.js` sends a limited set of generic interaction events. The selected model and its metadata are not part of analytics.
+The loader is included by the homepage, privacy notice and public guide pages. It sends page views through GoatCounter; the site adapter in `docs/script.js` sends a limited set of generic interaction events. The selected model and its metadata are not part of analytics.
 
 ## Collection boundaries
 - Keep individual pageview/session-level storage disabled in GoatCounter; use aggregate reporting.
