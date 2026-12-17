@@ -4,7 +4,7 @@ This roadmap distinguishes what exists today from work that is still being resea
 
 ## V1 — View and inspect
 
-**Current stable product line: v1.0.17.**
+**Current stable release: v1.1.2 (17 December 2026).**
 
 The V1 experience provides:
 - GLB model loading and viewport inspection.
@@ -26,7 +26,7 @@ The intention is to identify the small set of model-adjustment workflows people 
 
 ### V2 workstreams
 
-- **V2.0 — Core workspace and scene editing:** workspace foundations, scene state, selection, reversible commands, resource lifecycle, transforms, duplication, deletion, and drag-and-drop hierarchy reparenting. The current v1.1.0 candidate implements and tests the core adjustment workflows; broader editor validation continues.
+- **V2.0 — Core workspace and scene editing:** workspace foundations, scene state, selection, reversible commands, resource lifecycle, transforms, duplication, deletion, and drag-and-drop hierarchy reparenting. The current v1.1.2 release includes the core adjustment workflows; broader V2 work remains separate.
 - **V2.1 — Animation workflow:** animation clip/track inspection and playback controls (select, play, pause, stop, seek, speed and loop) are implemented in the current candidate. Deeper timeline editing remains future work.
 - **V2.2 — Physics and simulation exploration:** investigate whether any lightweight physics or simulation workflow is genuinely useful for the product. Not committed.
 - **V2.3 — Modeling and quick adjustments:** practical hierarchy operations, transforms, duplicate/delete, and supported PBR material edits are implemented. Advanced mesh sculpting/topology editing is explicitly out of scope for this focused editor.
@@ -41,7 +41,7 @@ These workstreams are not all scheduled, and their ordering may change as user f
 
 ### Phase 4A — OBJ/STL import and geometry export
 
-The current Phase 4A implementation adds format interoperability to the full local viewer without changing the GLB-centered workflow:
+Phase 4A is implemented in the current release and adds format interoperability to the full local viewer without changing the GLB-centered workflow:
 
 - Import OBJ and STL files locally.
 - Resolve OBJ companion MTL files and their selected local texture resources; external network texture references are blocked.
@@ -51,7 +51,7 @@ The current Phase 4A implementation adds format interoperability to the full loc
 
 ## Phase 4B — compressed GLB export
 
-The current v1.1.0 candidate adds:
+The v1.1.2 release includes:
 - Opt-in, lossless `EXT_meshopt_compression` export for eligible vertex attributes, triangle/index streams, and animation accessors.
 - An offline Meshopt v0.18 encoder matched to the bundled decoder, run in a module worker to avoid blocking the viewer UI.
 - Round-trip decoding and Khronos glTF Validator checks for generated compressed GLBs.
@@ -60,7 +60,7 @@ Meshopt is the compressed export mode in this release. Draco and KTX2/Basis rema
 
 ## Phase 4C — local MCP and agent workflows
 
-The current candidate expands the private local MCP surface to 20 tools:
+The current v1.1.2 release provides a private local MCP surface of 20 tools:
 - Read-only scene, object, animation and material inspection, plus on-demand viewport screenshots.
 - View-only camera, shading, selection and animation playback controls.
 - Approval-gated transforms, visibility, rename, PBR material edits, duplicate/delete, undo/redo and GLB copy export with optional Meshopt compression.
@@ -70,7 +70,7 @@ The browser demo remains a separate same-page API; this release does not claim t
 
 ## Phase 4D — scoped V2 editor workflows
 
-The current candidate implements and tests a focused set of V2 editor workflows:
+The current v1.1.2 release implements a focused set of V2 editor workflows:
 - Undoable scene commands for transforms, visibility, rename, material edits, object duplication/deletion and hierarchy reparenting.
 - Drag-and-drop scene hierarchy editing with world-transform preservation for standard TRS hierarchies.
 - Animation clip inspection and playback controls.
@@ -78,9 +78,9 @@ The current candidate implements and tests a focused set of V2 editor workflows:
 
 This does not complete all of V2. Timeline authoring, advanced mesh modeling, physics/simulation, plugin/runtime architecture and ecosystem workflows remain future work.
 
-## Physical-device acceptance gate
+## Windows release validation
 
-The release candidate is intended to be merged and packaged as a Windows installer/EXE for the user's physical-device test. Only after that test passes should native-runtime research and cross-platform implementation begin, including macOS/Linux desktop builds and OS-level Open With/file association support. These are a separate architecture phase and are not part of v1.1.0.
+The v1.1.2 Windows installer has passed the project release pipeline and the Windows desktop workflow has been accepted as working. The current installable desktop integration remains Windows-only. Native macOS/Linux applications and OS-level Open With/file-association support on those platforms remain a separate architecture and implementation phase.
 
 ## Lightweight native runtime research
 
