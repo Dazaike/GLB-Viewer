@@ -165,7 +165,7 @@
     "recoveryConfirmations": 4,
     "dynamicNativeRelayResourcePolling": false,
     "changesModelData": false,
-    "nativeRelayBuildRequirement": "The nativerelay hardware --json command is available on the NativeRelay main branch; the published v0.4.0 package does not include the hardware CLI. This optional integration currently requires a NativeRelay main-branch source build. GLB Viewer falls back to browser capabilities and measured frame times if NativeRelay is unavailable."
+    "nativeRelayBuildRequirement": "NativeRelay's current main branch includes the hardware CLI, but the published PyPI v0.4.0 does not include that command. This optional integration currently requires a NativeRelay main-branch source build. GLB Viewer falls back to browser capabilities and measured frame times if NativeRelay is unavailable."
   },
   "releaseDate": "2026-12-17"
 }
