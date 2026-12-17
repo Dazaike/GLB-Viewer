@@ -28,7 +28,7 @@ No account, cloud model library or remote model storage. Selected models are pro
 
 ## NativeRelay installation
 
-The Windows viewer can consume NativeRelay's `nativerelay hardware --json` static hardware profile. The hardware CLI is present on NativeRelay's current main branch, but the published v0.4.0 tag/PyPI package does not include it yet; enabling this optional signal currently requires a NativeRelay main-branch source build. GLB Viewer continues to work without NativeRelay and falls back to browser/WebGL/frame-time signals when the command is absent or unavailable.
+The Windows viewer can consume NativeRelay's `nativerelay hardware --json` static hardware profile. The hardware CLI is present on NativeRelay's current main branch, but the published PyPI `v0.4.0` package does not include the hardware CLI/API; enabling this optional signal currently requires a NativeRelay main-branch source build. GLB Viewer continues to work without NativeRelay and falls back to browser/WebGL/frame-time signals when the command is absent or unavailable.
 
 ## Adaptive rendering
 
