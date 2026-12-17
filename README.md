@@ -84,7 +84,7 @@ See [ROADMAP.md](ROADMAP.md) for the current direction and remaining scope. We a
 
 The desktop viewer is designed to read the file you explicitly open on your computer. The browser demo renders a file selected in your browser tab and does not provide a model-upload endpoint. The website itself still loads web resources and uses GoatCounter for aggregate page views and generic interaction counts. Analytics does not receive model contents, filenames, local paths, file sizes, thumbnails or FAQ search text.
 
-Read the full [Privacy Notice](docs/privacy.html). The website uses GoatCounter for aggregate page views and generic interaction counts; see the [Privacy Notice](docs/privacy.html) and [Analytics setup](docs/ANALYTICS_SETUP.md) for exactly what is and is not collected. See and [MCP integration](docs/mcp-setup.md) to connect an AI client to the Windows desktop viewer.
+Read the [Privacy Notice](docs/privacy.html) and [Analytics setup](docs/ANALYTICS_SETUP.md) for exactly what the website collects. See [MCP integration](docs/mcp-setup.md) to connect an AI client to the Windows desktop viewer.
 
 See [Performance measurement and large-model validation](docs/performance-benchmarks.md) for local diagnostics and a repeatable large-GLB test protocol.
 
