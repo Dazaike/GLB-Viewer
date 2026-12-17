@@ -109,7 +109,7 @@ let demoLoader = null;
   const faqFilters = [...document.querySelectorAll('[data-faq-filter]')];
   const faqCount = document.getElementById('faq-count');
   const faqEmpty = document.querySelector('.faq-empty');
-  let activeFaqCategory = 'all';
+  let activeFaqCategory = 'Getting started';
   let faqSearchTracked = false;
   function filterFaq() {
     const query = (faqSearch?.value || '').trim().toLowerCase();
@@ -131,6 +131,7 @@ let demoLoader = null;
     filterFaq(); track('faq_filter', { category: activeFaqCategory });
   }));
   faqItems.forEach(item => item.addEventListener('toggle', () => { if (item.open) track('faq_opened', { category: item.dataset.faqCategory }); }));
+  filterFaq();
 
   const demoSection = document.getElementById('demo');
   if (demoSection && 'IntersectionObserver' in window) {
