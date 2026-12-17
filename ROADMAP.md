@@ -27,7 +27,7 @@ The intention is to identify the small set of model-adjustment workflows people 
 ### V2 workstreams
 
 - **V2.0 — Core workspace and scene editing:** workspace foundations, scene state, selection, reversible commands, resource lifecycle, transforms, duplication, deletion, and drag-and-drop hierarchy reparenting. The current v1.1.2 release includes the core adjustment workflows; broader V2 work remains separate.
-- **V2.1 — Animation workflow:** animation clip/track inspection and playback controls (select, play, pause, stop, seek, speed and loop) are implemented in the current candidate. Deeper timeline editing remains future work.
+- **V2.1 — Animation workflow:** animation clip/track inspection and playback controls (select, play, pause, stop, seek, speed and loop) are implemented in v1.1.2. Deeper timeline editing remains future work.
 - **V2.2 — Physics and simulation exploration:** investigate whether any lightweight physics or simulation workflow is genuinely useful for the product. Not committed.
 - **V2.3 — Modeling and quick adjustments:** practical hierarchy operations, transforms, duplicate/delete, and supported PBR material edits are implemented. Advanced mesh sculpting/topology editing is explicitly out of scope for this focused editor.
 - **V2.4 — Plugin/runtime architecture:** investigate a safe, maintainable extension boundary and the cost of loading extensions. Not complete.
