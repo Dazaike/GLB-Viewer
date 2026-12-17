@@ -1,6 +1,6 @@
 {
   "name": "GLB Viewer",
-  "version": "1.1.0",
+  "version": "1.1.2",
   "publisher": "VeloraTech",
   "website": "https://veloratech.github.io/GLB-Viewer/",
   "repository": "https://github.com/VeloraTech/GLB-Viewer",
@@ -62,7 +62,7 @@
     "modelFilesUploaded": false,
     "accountsRequired": false,
     "cloudModelStorage": false,
-    "analytics": "GoatCounter aggregate page views and generic interaction events; no model data, filenames, paths, sizes, search text, persistent identifiers or fingerprints. Unique-visit estimates temporarily process IP and User-Agent in memory."
+    "analytics": "The public website actively uses GoatCounter at coachlogic.goatcounter.com for aggregate page views and generic interaction events. Events do not include model data, filenames, local paths, file sizes, thumbnails or FAQ search text. Unique-visit estimates temporarily process IP address and User-Agent in memory; raw values are not stored in the GoatCounter database."
   },
   "browserViewer": {
     "features": [
@@ -165,6 +165,7 @@
     "recoveryConfirmations": 4,
     "dynamicNativeRelayResourcePolling": false,
     "changesModelData": false,
-    "nativeRelayBuildRequirement": "NativeRelay main source build required until a release containing the hardware CLI is published; PyPI v0.4.0 does not include the hardware command"
-  }
+    "nativeRelayBuildRequirement": "NativeRelay's current main branch includes the hardware CLI, but the published PyPI v0.4.0 does not include that command. This optional integration currently requires a NativeRelay main-branch source build. GLB Viewer falls back to browser capabilities and measured frame times if NativeRelay is unavailable."
+  },
+  "releaseDate": "2026-12-17"
 }

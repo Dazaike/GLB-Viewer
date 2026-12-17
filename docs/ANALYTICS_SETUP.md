@@ -1,4 +1,6 @@
-# Privacy-first website analytics
+# GoatCounter website analytics
+
+The public GLB Viewer website actively uses GoatCounter. This page documents the live configuration and the limits of the data sent.
 
 ## Current configuration
 The site is connected to the project's GoatCounter instance:
@@ -7,10 +9,10 @@ The site is connected to the project's GoatCounter instance:
 - Script: https://gc.zgo.at/count.js
 - Loader: `docs/analytics.js`
 
-The loader is included by the homepage, privacy notice and guide pages. It sends page views through GoatCounter and the site adapter in `docs/script.js` sends a limited set of generic interaction events.
+The loader is included by the homepage, privacy notice and public guide pages. It sends page views through GoatCounter; the site adapter in `docs/script.js` sends a limited set of generic interaction events. The selected model and its metadata are not part of analytics.
 
 ## Collection boundaries
-- Keep individual pageview/session-level storage disabled in GoatCounter.
+- Keep individual pageview/session-level storage disabled in GoatCounter; use aggregate reporting.
 - Disable screen-width collection if it is not needed.
 - Disable country/location collection if it is not needed.
 - Do not enable features that store raw per-visit records.
@@ -36,7 +38,7 @@ The active event adapter reports generic counts for direct Windows download clic
 - GoatCounter unique visits are provider-defined estimates, not verified identities.
 - Heatmaps, session replay, fingerprinting and individual visitor tracking remain excluded.
 
-Review GoatCounter's current documentation and privacy policy:
+The privacy notice is published at [privacy.html](https://veloratech.github.io/GLB-Viewer/privacy.html). Review GoatCounter's current documentation and privacy policy:
 - https://www.goatcounter.com/help/sessions
 - https://www.goatcounter.com/help/privacy
 - https://www.goatcounter.com/help/js

@@ -1,6 +1,6 @@
 # GLB Viewer
 
-> Free, open-source, local-first GLB and glTF viewer with a Windows desktop workflow, by VeloraTech.
+> Free, open-source, local-first GLB and glTF viewer with a Windows desktop workflow, by VeloraTech. Current stable release: v1.1.2 (17 December 2026).
 
 ## What it does
 - Open and inspect local .glb and .gltf 3D models in a modern browser.
@@ -11,7 +11,7 @@
 - Process selected models locally; GLB Viewer does not upload model files to its application servers.
 
 ## NativeRelay installation
-- NativeRelay integration currently requires a source build from its `main` branch: the published `v0.4.0` package does not include the `hardware` CLI command yet.
+- The Windows viewer can consume NativeRelay's `nativerelay hardware --json` static hardware profile when available. The hardware CLI is present on NativeRelay's current main branch; the published PyPI/GitHub v0.4.0 release does not include it yet, so this optional integration currently requires a NativeRelay main-branch source build. The viewer continues to work without NativeRelay.
 
 ## Adaptive rendering
 - On Windows, the renderer uses NativeRelay's static hardware profile (when available), WebGL capabilities and measured frame times to adjust render resolution conservatively; it does not poll NativeRelay's dynamic resource stream.
@@ -19,7 +19,12 @@
 ## Browser vs desktop
 - Browser viewer: available through the project website on supported browsers. It is a quick preview and exposes a subset of the editor. It needs the site and rendering resources to load.
 - Windows desktop workflow: 64-bit Windows installer, Open With integration, local loopback file-serving launcher and fuller editor workflow. It bundles runtime assets for local/offline-oriented use after installation.
-- No native Android, iOS, macOS or Linux applications currently. Android, macOS and Linux use browser viewing.
+- No native Android, iOS, macOS or Linux applications currently. Android, macOS and Linux use browser viewing; native Open With integration is Windows-only.
+
+## Privacy and analytics
+- Selected models stay on the user's device and are not uploaded to GLB Viewer application servers.
+- The public website uses GoatCounter for aggregate page views and generic interaction events. It does not send model data, filenames, paths, file sizes, thumbnails, FAQ search text, persistent identifiers or fingerprints.
+- GoatCounter's unique-visit calculation temporarily processes IP address and User-Agent in memory; raw values are not stored in its database. See the Privacy Notice for details.
 
 ## Important limitations
 - Not a replacement for Blender or a full 3D production suite.
