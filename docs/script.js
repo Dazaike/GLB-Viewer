@@ -85,9 +85,9 @@ let demoLoader = null;
     });
   }
 
-  // Optional GoatCounter adapter. Inert until the owner adds the documented
-  // site-specific script tag. Never send model metadata, filenames, paths,
-  // persistent IDs, precise location or fingerprints.
+  // GoatCounter event adapter. The page-view loader is docs/analytics.js;
+  // interaction events are sent only when GoatCounter has loaded. Never send
+  // model metadata, filenames, paths, persistent IDs, precise location or fingerprints.
   function track(eventName, props = {}) {
     const safeEvents = new Set(['download_clicked','platform_options_clicked','demo_opened','demo_file_selected','demo_export_clicked','faq_search','faq_filter','faq_opened','outbound_click']);
     if (!safeEvents.has(eventName) || !window.goatcounter?.count) return;
@@ -109,13 +109,13 @@ let demoLoader = null;
   const faqFilters = [...document.querySelectorAll('[data-faq-filter]')];
   const faqCount = document.getElementById('faq-count');
   const faqEmpty = document.querySelector('.faq-empty');
-  let activeFaqCategory = 'Getting started';
+  let activeFaqCategory = 'featured';
   let faqSearchTracked = false;
   function filterFaq() {
     const query = (faqSearch?.value || '').trim().toLowerCase();
     let visible = 0;
     faqItems.forEach(item => {
-      const matchesCategory = activeFaqCategory === 'all' || item.dataset.faqCategory === activeFaqCategory;
+      const matchesCategory = activeFaqCategory === 'all' || (activeFaqCategory === 'featured' ? item.dataset.faqFeatured === 'true' : item.dataset.faqCategory === activeFaqCategory);
       const matchesText = !query || item.textContent.toLowerCase().includes(query);
       const show = matchesCategory && matchesText;
       item.hidden = !show;
