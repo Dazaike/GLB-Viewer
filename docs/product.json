@@ -1,6 +1,6 @@
 {
   "name": "GLB Viewer",
-  "version": "1.1.2",
+  "version": "1.1.4",
   "publisher": "VeloraTech",
   "website": "https://veloratech.github.io/GLB-Viewer/",
   "repository": "https://github.com/VeloraTech/GLB-Viewer",
@@ -86,6 +86,7 @@
   "windowsDesktop": {
     "features": [
       "Windows Open With integration for .glb",
+      "Collapsible viewport toolbar with semantic action icons and locally remembered state",
       "Start menu launcher",
       "Bundled viewer and Three.js runtime",
       "Undoable transforms, visibility, rename and hierarchy editing",
@@ -167,5 +168,5 @@
     "changesModelData": false,
     "nativeRelayBuildRequirement": "NativeRelay's current main branch includes the hardware CLI, but the published PyPI v0.4.0 does not include that command. This optional integration currently requires a NativeRelay main-branch source build. GLB Viewer falls back to browser capabilities and measured frame times if NativeRelay is unavailable."
   },
-  "releaseDate": "2026-12-17"
+  "releaseDate": "2026-12-18"
 }
