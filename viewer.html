@@ -2867,7 +2867,13 @@ const toolbar=document.getElementById('toolbar');
 const toolbarToggle=document.getElementById('toolbar-toggle');
 const toolbarActions=document.getElementById('toolbar-actions');
 const toolbarStorageKey='glb-viewer-toolbar-collapsed';
-function setToolbarButtonLabel(id,label) {\n  const button=document.getElementById(id);\n  const labelNode=button?.querySelector('.toolbar-action-label');\n  if(labelNode)labelNode.textContent=label;\n  if(button)button.setAttribute('aria-label',label);\n}\nfunction setToolbarCollapsed(collapsed) {
+function setToolbarButtonLabel(id,label) {
+  const button=document.getElementById(id);
+  const labelNode=button?.querySelector('.toolbar-action-label');
+  if(labelNode)labelNode.textContent=label;
+  if(button)button.setAttribute('aria-label',label);
+}
+function setToolbarCollapsed(collapsed) {
   toolbar.classList.toggle('is-collapsed',collapsed);
   toolbarToggle.setAttribute('aria-expanded',String(!collapsed));
   toolbarToggle.setAttribute('aria-label',collapsed?'Expand toolbar':'Collapse toolbar');
