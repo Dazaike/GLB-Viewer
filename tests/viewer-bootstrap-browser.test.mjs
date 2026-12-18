@@ -94,6 +94,48 @@ try {
     const { page, errors } = await openViewer('test=1&open=1');
     await page.waitForFunction(() => Boolean(window.__GLB_VIEWER_TEST__?.currentModel), null, { timeout: 30000 });
     if (errors.length) throw new Error('Selected-model startup emitted browser errors: ' + errors.join(' | '));
+
+    // Materials should select the first editable mesh when nothing is selected.
+    await page.locator('[data-workspace="materials"]').click();
+    await page.waitForFunction(() => {
+      const input = document.getElementById('material-metalness');
+      return input && !input.disabled;
+    }, null, { timeout: 5000 });
+    if (await page.locator('#material-roughness').isDisabled()) throw new Error('Roughness control stayed disabled after opening Materials.');
+    console.log('PASS: Materials workspace selects an editable mesh and enables PBR controls.');
+
+    // The compact toolbar must stay inside the viewport and expose expanded labels.
+    await page.locator('#frame-all-btn').click();
+    const toolbarBounds = await page.locator('#toolbar').boundingBox();
+    if (!toolbarBounds || toolbarBounds.x + toolbarBounds.width > 1280) throw new Error('Toolbar extends beyond the viewport.');
+    if (!(await page.locator('#frame-all-btn').evaluate(element => element.classList.contains('is-expanded')))) {
+      throw new Error('Toolbar button did not expand its label on click.');
+    }
+    console.log('PASS: Compact toolbar stays within the viewport and expands the selected tool label.');
+
+    // Khronos may be absent in a source checkout; the failure state must still
+    // leave the dialog interactive and provide a downloadable diagnostic report.
+    await page.locator('#validate-model-btn').click();
+    await page.waitForFunction(() => {
+      const summary = document.getElementById('validation-summary')?.textContent || '';
+      return !summary.includes('Loading the official Khronos validator');
+    }, null, { timeout: 30000 });
+    if (await page.locator('#validation-dialog').evaluate(element => getComputedStyle(element).pointerEvents) !== 'auto') {
+      throw new Error('Validation dialog is not accepting pointer input.');
+    }
+    if (await page.locator('#validation-download').isDisabled()) throw new Error('Validation failure did not provide a downloadable report.');
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#validation-download').click();
+    await downloadPromise;
+    await page.locator('#validation-close').click();
+    if (await page.locator('#validation-dialog').evaluate(element => element.open)) throw new Error('Validation dialog close button did not dismiss the dialog.');
+    console.log('PASS: Validation error dialog remains interactive and downloads a failure report.');
+
+    await page.locator('[data-workspace="inspect"]').click();
+    const inspectionDisplay = await page.locator('#model-inspection').evaluate(element => getComputedStyle(element).display);
+    if (inspectionDisplay !== 'grid') throw new Error('Model inspection metrics are not arranged in a side-by-side grid.');
+    console.log('PASS: Model inspection uses a compact side-by-side label/value layout.');
+
     console.log('PASS: selected /__model file loads through the desktop startup route.');
     await page.close();
   }
