@@ -107,7 +107,9 @@ try {
     // The compact toolbar must stay inside the viewport and expose expanded labels.
     await page.locator('#frame-all-btn').click();
     const toolbarBounds = await page.locator('#toolbar').boundingBox();
-    if (!toolbarBounds || toolbarBounds.x + toolbarBounds.width > 1280) throw new Error('Toolbar extends beyond the viewport.');
+    const toolbarDirection = await page.locator('#toolbar').evaluate(element => getComputedStyle(element).flexDirection);
+    if (!toolbarBounds || toolbarBounds.x + toolbarBounds.width > 1280 || toolbarBounds.y < 0 || toolbarBounds.y + toolbarBounds.height > 800) throw new Error('Toolbar extends beyond the viewport.');
+    if (toolbarDirection !== 'column') throw new Error('Main toolbar is not using the fixed vertical tool-rail layout.');
     if (!(await page.locator('#frame-all-btn').evaluate(element => element.classList.contains('is-expanded')))) {
       throw new Error('Toolbar button did not expand its label on click.');
     }
