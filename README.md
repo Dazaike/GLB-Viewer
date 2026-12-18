@@ -44,6 +44,18 @@ The launcher starts a local viewer session and opens it in your default browser.
 
 The project website also includes a browser-based preview. Open the [GLB Viewer website](https://veloratech.github.io/GLB-Viewer/), choose a `.glb` or `.gltf` file, and inspect it in the current browser tab. This browser preview also works in Chrome on Android, so you can quickly view a model on your phone without installing a native Android app. The browser demo needs its web rendering resources; it is not the same as the offline-oriented Windows desktop viewer.
 
+### Native Linux prototype (experimental, v0.1.0 spike)
+
+The [native Rust viewer](native/glb-viewer-rs/README.md) explores the lightweight-runtime direction from issue #42: a single ~2 MB X11 binary with a CPU z-buffer renderer, orbit/pan/zoom, wireframe, `--info`, `--screenshot`, and Ubuntu `.deb` / AppImage build scripts. It has no browser or WebView dependency. It is an experimental preview: textures, PBR, animation, and OBJ/STL are not implemented, and it is not part of the stable Windows release yet.
+
+```bash
+cd native/glb-viewer-rs
+cargo build --release --locked
+./target/release/glb-viewer ../../sample/ring.glb
+VERSION=0.1.0 packaging/build_deb.sh
+VERSION=0.1.0 packaging/build_appimage.sh
+```
+
 ## What works today
 
 | Capability | Current state |

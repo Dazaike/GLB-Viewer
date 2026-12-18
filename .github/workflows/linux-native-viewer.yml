@@ -1,0 +1,57 @@
+name: Linux Native Viewer
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native/glb-viewer-rs/**'
+      - '.github/workflows/linux-native-viewer.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'native/glb-viewer-rs/**'
+      - '.github/workflows/linux-native-viewer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: glb-viewer-linux-native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: native/glb-viewer-rs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release binary
+        run: cargo build --release --locked
+      - name: Headless smoke test (parse + render)
+        run: |
+          ./target/release/glb-viewer --info ../../sample/ring.glb
+          ./target/release/glb-viewer --width 960 --height 720 --screenshot /tmp/ring.ppm ../../sample/ring.glb
+          test -s /tmp/ring.ppm
+      - name: X11 window smoke test
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+          set +e
+          timeout 4 xvfb-run -a ./target/release/glb-viewer --width 640 --height 480 ../../sample/ring.glb
+          rc=$?
+          set -e
+          test "$rc" = 124
+      - name: Build .deb and AppImage
+        run: |
+          VERSION=0.1.0 packaging/build_deb.sh
+          VERSION=0.1.0 packaging/build_appimage.sh
+          APPIMAGE_EXTRACT_AND_RUN=1 ./dist/glb-viewer-0.1.0-x86_64.AppImage --info ../../sample/ring.glb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glb-viewer-linux-0.1.0
+          path: |
+            native/glb-viewer-rs/dist/glb-viewer_0.1.0_amd64.deb
+            native/glb-viewer-rs/dist/glb-viewer-0.1.0-x86_64.AppImage
