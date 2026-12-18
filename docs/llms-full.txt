@@ -1,6 +1,6 @@
 # GLB Viewer — product and agent reference
 
-Version: 1.1.2 · Released: 17 December 2026 · Publisher: VeloraTech · License: MIT · Price: Free
+Version: 1.1.4 · Released: 18 December 2026 · Publisher: VeloraTech · License: MIT · Price: Free
 
 ## Summary
 GLB Viewer is a focused open-source application for opening and inspecting GLB/glTF 3D models. It targets the common task of checking a model without launching a full 3D production suite. It includes undoable scene hierarchy editing, animation and PBR material workflows, and GLB copy export with optional lossless Meshopt geometry/animation compression.
@@ -11,7 +11,7 @@ Accepts .glb and .gltf files. Offers orbit/pan/zoom, camera projection and prese
 
 ## Windows desktop workflow
 Installer: https://github.com/VeloraTech/GLB-Viewer/releases/latest
-The 64-bit Windows installer installs a launcher, viewer page, bundled Three.js runtime assets and sample model; registers .glb with Windows Open With; and adds a Start menu shortcut. When a model is opened from Explorer, the launcher serves it using a loopback-only local HTTP server and opens the fuller editor in the default browser. Starting from the Start menu opens a native GLB/glTF file picker; canceling exits without creating an empty viewer session. The model is not sent to a remote GLB Viewer server. The desktop viewer imports GLB, glTF, OBJ and STL; supports OBJ companion MTL/material and local texture resources; and exports GLB copies with optional lossless Meshopt compression plus geometry-only OBJ/binary STL. Its focused editor includes undoable transforms, visibility, rename, duplicate/delete/reparent hierarchy operations, animation playback, supported PBR material edits, command search and diagnostics. The installer is currently unsigned; SmartScreen may show an unfamiliar-app warning.
+The 64-bit Windows installer installs a launcher, viewer page, bundled Three.js runtime assets and sample model; registers .glb with Windows Open With; and adds a Start menu shortcut. When a model is opened from Explorer, the launcher serves it using a loopback-only local HTTP server and opens the fuller editor in the default browser. Starting from the Start menu opens a native GLB/glTF file picker; canceling exits without creating an empty viewer session. The model is not sent to a remote GLB Viewer server. The desktop viewer imports GLB, glTF, OBJ and STL; supports OBJ companion MTL/material and local texture resources; and exports GLB copies with optional lossless Meshopt compression plus geometry-only OBJ/binary STL. Its focused editor includes undoable transforms, visibility, rename, duplicate/delete/reparent hierarchy operations, animation playback, supported PBR material edits, command search and diagnostics. The viewport toolbar can be collapsed to a compact strip; its action-specific SVG icons retain accessible labels, and the collapsed preference is stored locally. The installer is currently unsigned; SmartScreen may show an unfamiliar-app warning.
 
 ## Platform matrix
 - Windows: browser viewer supported; desktop launcher and Open With available (64-bit installer).

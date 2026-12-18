@@ -47,3 +47,28 @@ test('zoom controls are visible, labelled, bounded and available through command
   assert.match(viewerSource, /Maximum zoom is 300%/);
   assert.match(viewerSource, /Minimum zoom is 25%/);
 });
+
+test('viewport toolbar can be collapsed and expanded accessibly', () => {
+  assert.match(viewerSource, /id="toolbar-toggle"[^>]*aria-expanded="true"[^>]*aria-controls="toolbar-actions"/);
+  assert.match(viewerSource, /function setToolbarCollapsed\(collapsed\)/);
+  assert.match(viewerSource, /toolbar\.classList\.toggle\('is-collapsed',collapsed\)/);
+  assert.match(viewerSource, /glb-viewer-toolbar-collapsed/);
+  assert.match(viewerSource, /aria-label',collapsed\?'Expand toolbar':'Collapse toolbar'/);
+});
+
+test('viewport toolbar uses semantic SVG icons for each action', () => {
+  assert.match(viewerSource, /'screenshot':'<path d="M4 7h3/);
+  assert.match(viewerSource, /'file-picker-btn':'<path d="M3 7/);
+  assert.match(viewerSource, /'validate-model-btn':'<path d="m5 12/);
+  assert.match(viewerSource, /'export-glb-btn':'<path d="M12 3v12/);
+  assert.match(viewerSource, /'projection-toggle':'<path d="M3 7/);
+  assert.match(viewerSource, /toolbar-action-icon/);
+});
+
+test('dynamic toolbar labels update without replacing their SVG icons', () => {
+  assert.match(viewerSource, /function setToolbarButtonLabel\(id,label\)/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('projection-toggle'/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('bg-toggle'/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('orbit-preview-btn'/);
+  assert.match(viewerSource, /button::before,#toolbar button::after \{ content:none !important/);
+});
