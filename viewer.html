@@ -13,6 +13,18 @@
   #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: flex; flex-direction: column; }
   #toolbar { position:fixed; top:50%; left:12px; transform:translateY(-50%); display:flex; flex-direction:column; align-items:stretch; gap:5px; max-height:calc(100vh - 24px); max-width:calc(100vw - 84px); padding:5px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; pointer-events:auto; z-index:45; border:1px solid rgba(255,255,255,.14); border-radius:10px; background:rgba(28,30,34,.94); color:#eee; backdrop-filter:blur(14px); box-shadow:0 10px 28px rgba(0,0,0,.26); }
   #toolbar::-webkit-scrollbar { display:none; }
+  #toolbar #toolbar-toggle { flex:0 0 30px; width:100%; min-height:30px; height:30px; display:flex; align-items:center; justify-content:center; gap:8px; border:0; border-bottom:1px solid rgba(255,255,255,.12); border-radius:5px; background:rgba(255,255,255,.045); color:inherit; font-size:11px; cursor:pointer; }
+  #toolbar #toolbar-toggle .toolbar-toggle-icon { width:16px; height:16px; display:grid; place-items:center; font-size:15px; line-height:1; }
+  #toolbar #toolbar-toggle .toolbar-toggle-label { font:600 10px/1 system-ui,sans-serif; letter-spacing:.06em; text-transform:uppercase; }
+  #toolbar.is-collapsed { width:42px; overflow:hidden; }
+  #toolbar.is-collapsed > :not(#toolbar-toggle) { display:none !important; }
+  #toolbar .toolbar-action-icon { width:20px; height:20px; flex:0 0 20px; display:grid; place-items:center; pointer-events:none; }
+  #toolbar .toolbar-action-icon svg { width:19px; height:19px; display:block; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #toolbar .toolbar-action-label { display:none; white-space:nowrap; font:550 12px/1 system-ui,sans-serif; }
+  #toolbar button.is-expanded { gap:8px; }
+  #toolbar button.is-expanded .toolbar-action-label { display:block; }
+  body.light #toolbar #toolbar-toggle { border-color:rgba(0,0,0,.12); background:rgba(0,0,0,.035); }
+  @media (prefers-reduced-motion: reduce) { #toolbar, #toolbar button { transition:none !important; } }
   #toolbar button { position:relative; flex:0 0 38px; width:38px; height:38px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:inherit; font-size:0; cursor:pointer; transition:flex-basis .16s ease,width .16s ease,background .16s ease; }
   #toolbar button::before { content:attr(data-toolbar-icon); display:grid; place-items:center; width:100%; height:100%; font:500 19px/1 system-ui,sans-serif; }
   #toolbar button::after { content:attr(data-toolbar-label); display:none; margin-left:8px; white-space:nowrap; font:550 12px/1 system-ui,sans-serif; }
@@ -197,13 +209,16 @@
 <div id="canvas"></div>
 
 <div id="ui">
-  <div id="toolbar">
+  <div id="toolbar" aria-label="Viewport tools">
+    <button id="toolbar-toggle" type="button" aria-expanded="true" aria-controls="toolbar-actions" aria-label="Collapse toolbar" title="Collapse toolbar"><span class="toolbar-toggle-icon" aria-hidden="true">‹</span><span class="toolbar-toggle-label">Tools</span></button>
+    <div id="toolbar-actions" style="display:contents">
     <button id="bg-toggle" title="Toggle dark/light background" aria-label="Toggle dark/light background">Dark</button>
     <button id="screenshot" title="Capture viewport screenshot" aria-label="Screenshot">Screenshot</button>
     <button id="file-picker-btn" title="Open GLB, glTF, OBJ or STL" aria-label="Open Model">Open Model</button>
     <button id="diagnostics-btn" title="Download local performance diagnostics" aria-label="Diagnostics">Diagnostics</button><button id="validate-model-btn" title="Run local glTF structural validation" aria-label="Validate" disabled>Validate</button><label for="glb-compression" class="toolbar-control">GLB compression</label><select id="glb-compression" aria-label="GLB compression" title="Choose GLB export compression"><option value="none">None</option><option value="meshopt">Meshopt</option></select><button id="export-glb-btn" title="Export a new GLB copy" aria-label="Export GLB">Export GLB</button><button id="export-obj-btn" title="Export geometry as OBJ" aria-label="Export OBJ">Export OBJ</button><button id="export-stl-btn" title="Export geometry as STL" aria-label="Export STL">Export STL</button><button id="projection-toggle" title="Switch camera projection" aria-label="Camera projection">Perspective</button>
     <button id="orbit-preview-btn" title="Rotate the model automatically" aria-label="Orbit Preview">Orbit Preview</button><button id="pan-mode-btn" title="Drag the model to reposition it" aria-label="Pan mode">Pan</button><button id="reset-model-position-btn" title="Reset model position" aria-label="Reset position">Reset position</button><button id="frame-all-btn" title="Frame the complete model" aria-label="Frame All">Frame All</button><button id="view-front-btn" title="Front view" aria-label="Front view">Front</button><button id="view-right-btn" title="Right view" aria-label="Right view">Right</button><button id="view-top-btn" title="Top view" aria-label="Top view">Top</button>
     <input type="file" id="file-input" accept=".glb,.gltf,.obj,.stl,.mtl,.bin,.png,.jpg,.jpeg,.webp,.ktx2" multiple>
+    </div>
   </div>
 
   <dialog id="validation-dialog" aria-labelledby="validation-title" style="max-width:min(760px,calc(100vw - 32px));max-height:84vh;margin:auto;padding:0;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:#202329;color:#f2f3f5;box-shadow:0 24px 80px rgba(0,0,0,.55)">
@@ -2830,27 +2845,61 @@ document.getElementById('validation-dialog').addEventListener('cancel', () => {
   document.getElementById('validate-model-btn').focus({ preventScroll: true });
 });
 const toolbarIcons = {
-  'bg-toggle':'◐','screenshot':'▣','file-picker-btn':'▱','diagnostics-btn':'⌁','validate-model-btn':'✓',
-  'export-glb-btn':'⬇','export-obj-btn':'◇','export-stl-btn':'△','projection-toggle':'◉',
-  'orbit-preview-btn':'⟳','pan-mode-btn':'✥','reset-model-position-btn':'↺','frame-all-btn':'⛶',
-  'view-front-btn':'↑','view-right-btn':'→','view-top-btn':'⊤'
+  'bg-toggle':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
+  'screenshot':'<path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
+  'file-picker-btn':'<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
+  'diagnostics-btn':'<path d="M3 12h3l2-6 4 12 3-9 2 3h4"/>',
+  'validate-model-btn':'<path d="m5 12 4 4L19 6"/><path d="M21 12a9 9 0 1 1-2.64-6.36"/>',
+  'export-glb-btn':'<path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/>',
+  'export-obj-btn':'<path d="m12 3 9 5v8l-9 5-9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  'export-stl-btn':'<path d="m12 3 9 5-9 5-9-5Z"/><path d="M3 8v8l9 5 9-5V8m-9 5v8"/>',
+  'projection-toggle':'<path d="M3 7 12 3l9 4-9 4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+  'orbit-preview-btn':'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/>',
+  'pan-mode-btn':'<path d="M8 11V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5c0 4-2 7-6 7h-2c-2 0-3-1-4-3l-3-4a2 2 0 0 1 3-2l2 2"/>',
+  'reset-model-position-btn':'<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/>',
+  'frame-all-btn':'<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="M8 8h8v8H8z"/>',
+  'view-front-btn':'<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+  'view-right-btn':'<path d="M4 4v16h16"/><path d="m10 8 6 4-6 4"/>',
+  'view-top-btn':'<path d="M4 12h16M12 4v16"/><circle cx="12" cy="12" r="7"/>'
 };
 const toolbar=document.getElementById('toolbar');
-toolbar.querySelectorAll('button').forEach(button=>{
-  button.dataset.toolbarIcon=toolbarIcons[button.id]||'•';
-  button.dataset.toolbarLabel=button.textContent.trim();
-  button.setAttribute('aria-label',button.getAttribute('aria-label')||button.title||button.textContent.trim());
+const toolbarToggle=document.getElementById('toolbar-toggle');
+const toolbarActions=document.getElementById('toolbar-actions');
+const toolbarStorageKey='glb-viewer-toolbar-collapsed';
+function setToolbarCollapsed(collapsed) {
+  toolbar.classList.toggle('is-collapsed',collapsed);
+  toolbarToggle.setAttribute('aria-expanded',String(!collapsed));
+  toolbarToggle.setAttribute('aria-label',collapsed?'Expand toolbar':'Collapse toolbar');
+  toolbarToggle.title=collapsed?'Expand toolbar':'Collapse toolbar';
+  toolbarToggle.querySelector('.toolbar-toggle-icon').textContent=collapsed?'›':'‹';
+  try { localStorage.setItem(toolbarStorageKey,collapsed?'1':'0'); } catch {}
+}
+try { setToolbarCollapsed(localStorage.getItem(toolbarStorageKey)==='1'); } catch { setToolbarCollapsed(false); }
+toolbarToggle.addEventListener('click',()=>setToolbarCollapsed(!toolbar.classList.contains('is-collapsed')));
+toolbar.querySelectorAll('#toolbar-actions > button').forEach(button=>{
+  const label=button.textContent.trim();
+  const icon=document.createElement('span');
+  icon.className='toolbar-action-icon';
+  icon.setAttribute('aria-hidden','true');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.innerHTML=toolbarIcons[button.id]||'<circle cx="12" cy="12" r="8"/>';
+  icon.appendChild(svg);
+  const text=document.createElement('span');
+  text.className='toolbar-action-label';
+  text.textContent=label;
+  button.replaceChildren(icon,text);
+  button.dataset.toolbarLabel=label;
+  button.setAttribute('aria-label',button.getAttribute('aria-label')||button.title||label);
 });
 toolbar.addEventListener('click',event=>{
   const button=event.target.closest('button');
-  if(!button||!toolbar.contains(button))return;
-  toolbar.querySelectorAll('button.is-expanded').forEach(item=>{if(item!==button)item.classList.remove('is-expanded');});
+  if(!button||!toolbar.contains(button)||button===toolbarToggle)return;
+  toolbar.querySelectorAll('#toolbar-actions > button.is-expanded').forEach(item=>{if(item!==button)item.classList.remove('is-expanded');});
   button.classList.add('is-expanded');
-  const label=button.textContent.trim();
-  if(label)button.dataset.toolbarLabel=label;
 });
 document.addEventListener('pointerdown',event=>{
-  if(!toolbar.contains(event.target))toolbar.querySelectorAll('button.is-expanded').forEach(button=>button.classList.remove('is-expanded'));
+  if(!toolbar.contains(event.target))toolbar.querySelectorAll('#toolbar-actions > button.is-expanded').forEach(button=>button.classList.remove('is-expanded'));
 });
 document.getElementById('diagnostics-btn').addEventListener('click', () => {
   const gl = renderer.getContext();
