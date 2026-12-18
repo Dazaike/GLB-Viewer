@@ -23,6 +23,7 @@
   #toolbar .toolbar-action-label { display:none; white-space:nowrap; font:550 12px/1 system-ui,sans-serif; }
   #toolbar button.is-expanded { gap:8px; }
   #toolbar button.is-expanded .toolbar-action-label { display:block; }
+  #toolbar button::before,#toolbar button::after { content:none !important; display:none !important; }
   body.light #toolbar #toolbar-toggle { border-color:rgba(0,0,0,.12); background:rgba(0,0,0,.035); }
   @media (prefers-reduced-motion: reduce) { #toolbar, #toolbar button { transition:none !important; } }
   #toolbar button { position:relative; flex:0 0 38px; width:38px; height:38px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:inherit; font-size:0; cursor:pointer; transition:flex-basis .16s ease,width .16s ease,background .16s ease; }
@@ -908,7 +909,7 @@ function syncOrbitUi() {
   document.getElementById('orbit-controls').hidden = !active;
   document.getElementById('orbit-pause').textContent = paused ? 'Resume' : 'Pause';
   document.getElementById('orbit-status').textContent = paused ? 'Paused' : 'Rotating';
-  document.getElementById('orbit-preview-btn').textContent = active ? 'Orbit Active' : 'Orbit Preview';
+  setToolbarButtonLabel('orbit-preview-btn',active ? 'Orbit Active' : 'Orbit Preview');
   commandPalette?.refresh();
 }
 function startOrbitPreview() {
@@ -1188,7 +1189,7 @@ function setCameraProjection(orthographic) {
   viewportWorkspace.camera=next;transformGizmo.camera=next;orbitPreview.camera=next;
   if(viewportInteraction)viewportInteraction.camera=next;
   controls.update();
-  document.getElementById('projection-toggle').textContent=useOrthographic?'Orthographic':'Perspective';
+  setToolbarButtonLabel('projection-toggle',useOrthographic?'Orthographic':'Perspective');
   renderer.render(scene,activeCamera);
 }
 function stepZoom(direction) {
@@ -1544,7 +1545,7 @@ function setBackground(mode) {
   state.background = mode;
   document.body.classList.toggle('light', mode === 'light');
   environmentManager.setDefaultBackground(new THREE.Color(mode === 'light' ? 0xf5f5f5 : 0x111111));
-  document.getElementById('bg-toggle').textContent = mode === 'light' ? 'Light' : 'Dark';
+  setToolbarButtonLabel('bg-toggle',mode === 'light' ? 'Light' : 'Dark');
 }
 
 function applyLoadedModel(gltf, requestId, fileName, fileSize, loadStartedAt, onCleanup, savedBlob, savedUrl, validationSource = null) {
@@ -2866,7 +2867,7 @@ const toolbar=document.getElementById('toolbar');
 const toolbarToggle=document.getElementById('toolbar-toggle');
 const toolbarActions=document.getElementById('toolbar-actions');
 const toolbarStorageKey='glb-viewer-toolbar-collapsed';
-function setToolbarCollapsed(collapsed) {
+function setToolbarButtonLabel(id,label) {\n  const button=document.getElementById(id);\n  const labelNode=button?.querySelector('.toolbar-action-label');\n  if(labelNode)labelNode.textContent=label;\n  if(button)button.setAttribute('aria-label',label);\n}\nfunction setToolbarCollapsed(collapsed) {
   toolbar.classList.toggle('is-collapsed',collapsed);
   toolbarToggle.setAttribute('aria-expanded',String(!collapsed));
   toolbarToggle.setAttribute('aria-label',collapsed?'Expand toolbar':'Collapse toolbar');

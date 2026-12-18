@@ -64,3 +64,11 @@ test('viewport toolbar uses semantic SVG icons for each action', () => {
   assert.match(viewerSource, /'projection-toggle':'<path d="M3 7/);
   assert.match(viewerSource, /toolbar-action-icon/);
 });
+
+test('dynamic toolbar labels update without replacing their SVG icons', () => {
+  assert.match(viewerSource, /function setToolbarButtonLabel\(id,label\)/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('projection-toggle'/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('bg-toggle'/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('orbit-preview-btn'/);
+  assert.match(viewerSource, /button::before,#toolbar button::after \{ content:none !important/);
+});
