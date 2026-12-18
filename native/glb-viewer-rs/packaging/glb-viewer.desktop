@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GLB Viewer (Native)
+Comment=Lightweight native viewer for GLB and glTF 3D models
+Exec=glb-viewer %f
+Icon=glb-viewer
+Terminal=false
+Categories=Graphics;3DGraphics;Viewer;
+MimeType=model/gltf-binary;model/gltf+json;
+StartupNotify=true

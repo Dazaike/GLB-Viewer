@@ -9,7 +9,7 @@ GLB Viewer v1.1.2 has two ways to use it: the Windows desktop workflow and the b
 | Windows | Supported in modern Chrome/Edge | Available |
 | Android | Website demo supports model preview, viewport controls, basic scene/material adjustments, and GLB export in Chrome (device/browser limits apply) | Not available |
 | macOS | Supported in modern Chrome/Edge | Not available |
-| Linux | Supported in modern Chrome/Edge | Not available |
+| Linux | Supported in modern Chrome/Edge | Experimental Rust/X11 viewer in `native/glb-viewer-rs/` (.deb/AppImage scripts; not yet in stable releases) |
 | iOS | Not currently documented as supported | Not available |
 
 ## Windows desktop workflow
@@ -51,3 +51,8 @@ If you test GLB Viewer on another browser or operating system, please report:
 - Steps to reproduce, plus a screenshot if useful
 
 [Report a platform issue](https://github.com/VeloraTech/GLB-Viewer/issues).
+
+
+## Native Linux prototype
+
+`native/glb-viewer-rs/` is an experimental Rust/X11 viewer with a CPU z-buffer renderer. It builds a `.deb` and an AppImage and can be launched directly on a `.glb`/`.gltf` path; it does not yet provide desktop **Open With** registration or textures/animation. See its [README](native/glb-viewer-rs/README.md). The stable browser viewer remains the supported Linux path.
