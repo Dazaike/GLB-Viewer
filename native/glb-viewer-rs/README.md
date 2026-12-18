@@ -1,52 +1,65 @@
 # GLB Viewer Native (Linux, experimental)
 
-A tiny **native Rust** GLB/glTF viewer — the "VLC for GLB" spike tracked in
+A small native Rust GLB/glTF viewer — the lightweight-runtime spike tracked in
 [issue #42](https://github.com/VeloraTech/GLB-Viewer/issues/42).
 
-- No browser, WebView, Electron, or GPU stack: one ~2 MB binary, X11 window,
-  CPU z-buffer rasterizer.
-- Loads `.glb`/`.gltf` (triangles, strips, fans; node hierarchy and transforms;
-  base-color factor + Lambert shading). Textures/PBR/animation are not rendered
-  yet (viewer spike only).
-- Interactive orbit (left drag), pan (right/middle drag), wheel zoom, `R` reset,
-  `W` wireframe, `+/-` zoom, `Esc`/`Q` quit.
-- Headless modes for CI and automation: `--info` and `--screenshot out.ppm`.
+- No browser, WebView, Electron, or GPU stack: X11 window and CPU z-buffer renderer.
+- Loads GLB/glTF triangles, strips and fans, node transforms, and base-color
+  factor shading. Textures, PBR and animation are not rendered yet.
+- Orbit, pan, zoom, reset, wireframe, and quit controls.
+- Headless modes for automation: --info and --screenshot.
 
-## Build & run
+This is an experimental Linux runtime, not a replacement for the established
+browser/Windows viewer. The current window backend is X11. Wayland-native
+support and broader desktop integration remain future work.
 
-```bash
-cargo build --release --locked
-./target/release/glb-viewer ../../sample/ring.glb
+## Build and run
 
-# Headless checks
-./target/release/glb-viewer --info ../../sample/ring.glb
-./target/release/glb-viewer --screenshot /tmp/ring.ppm ../../sample/ring.glb
-```
+    cargo test --locked
+    cargo build --release --locked
+    ./target/release/glb-viewer ../../sample/ring.glb
+    ./target/release/glb-viewer --info ../../sample/ring.glb
+    ./target/release/glb-viewer --screenshot /tmp/ring.ppm ../../sample/ring.glb
 
-> `Cargo.lock` pins `cc 1.2.39` because `cc 1.14` currently fails to compile with
-> this Rust toolchain (`target` crate API mismatch). Do not bump it blindly.
+Cargo.lock pins cc 1.2.39 because cc 1.14 currently fails to compile with this
+Rust toolchain (target crate API mismatch). Do not bump it blindly.
 
 ## Packages (Ubuntu/Debian)
 
-```bash
-VERSION=0.1.0 packaging/build_deb.sh       # dist/glb-viewer_0.1.0_amd64.deb
-VERSION=0.1.0 packaging/build_appimage.sh  # dist/glb-viewer-0.1.0-x86_64.AppImage
-```
+    VERSION=0.1.0 packaging/build_deb.sh
+    VERSION=0.1.0 packaging/build_appimage.sh
 
-Install: `sudo apt install ./dist/glb-viewer_0.1.0_amd64.deb` or
-`chmod +x glb-viewer-*.AppImage && ./glb-viewer-0.1.0-x86_64.AppImage model.glb`.
+The AppImage script pins appimagetool 1.9.1 and type2-runtime 20251108,
+verifies both SHA-256 digests, retries transient downloads, and caches verified
+tools under dist/tools/. It does not use the mutable continuous release.
+A clean first build needs network access; later builds can reuse verified files.
+The current AppImage target is x86_64 only.
 
-## Measured on this host (2026-12-18)
+Install the Debian package with sudo apt install ./dist/glb-viewer_0.1.0_amd64.deb,
+or run the AppImage with chmod +x followed by ./dist/glb-viewer-0.1.0-x86_64.AppImage model.glb.
 
-- `sample/ring.glb` (11,232 tris): load 13–42 ms, render 960×720 **10.8 ms**;
-  screenshot process total ~26 ms.
-- `pixal3d_detailplus_cybergirl_front.glb` (998,900 tris): load ~0.5–0.9 s,
-  render 640×480 **105 ms** single-threaded (~9 fps worst case).
+## Baseline measurements (contributor-reported, 2026-12-18)
 
-## Limits / next steps
+These are initial measurements from the PR author, not independently reproduced
+benchmarks; treat them as a baseline, not a performance guarantee.
 
-- Software renderer is intentionally minimal: flat shaded, no textures, no
-  skeletal animation, no PBR. It gives fast native startup for quick preview;
-  if this path graduates, evaluate `wgpu`/GPU backend and a texture/UV sampler.
-- Packaging targets x86_64; ARM64 needs a matching build.
-- The existing browser/Windows viewer in the repository remains unchanged.
+- sample/ring.glb (11,232 triangles): load 13–42 ms, render 960×720 10.8 ms;
+  screenshot process total about 26 ms.
+- Roughly 999k-triangle model: load about 0.5–0.9 s, render 640×480 about
+  105 ms single-threaded (roughly 9 fps).
+
+## Known limitations
+
+- Flat shading only; no texture sampling, normal maps, PBR, skeletal animation,
+  morph targets, or skinning.
+- Only triangle, triangle-strip, and triangle-fan primitives are rendered.
+- A triangle is currently dropped if any projected vertex is behind the camera
+  near plane; the renderer does not clip that triangle yet.
+- X11 only. Wayland sessions without XWayland may not work.
+- No desktop file association / Open With registration installer yet.
+- Packaging and CI target Ubuntu 24.04 x86_64; ARM64 and older distributions
+  have not been validated.
+
+## Development roadmap
+
+See ROADMAP.md for staged validation and the native-runtime architecture plan.
