@@ -62,7 +62,7 @@ jobs:
           if-no-files-found: error
       - name: Build and inspect AppImage
         run: |
-          VERSION=0.1.0 packaging/build_appimage.sh
+          VERSION=0.1.0 bash packaging/build_appimage.sh
           test -x dist/glb-viewer-0.1.0-x86_64.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 ./dist/glb-viewer-0.1.0-x86_64.AppImage --info ../../sample/ring.glb
       - name: Upload AppImage
