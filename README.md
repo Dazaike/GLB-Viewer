@@ -45,9 +45,9 @@ The launcher starts a local viewer session and opens it in your default browser.
 
 The project website also includes a browser-based preview. Open the [GLB Viewer website](https://veloratech.github.io/GLB-Viewer/), choose a `.glb` or `.gltf` file, and inspect it in the current browser tab. This browser preview also works in Chrome on Android, so you can quickly view a model on your phone without installing a native Android app. The browser demo needs its web rendering resources; it is not the same as the offline-oriented Windows desktop viewer.
 
-### Native Linux prototype (experimental, v0.1.0 spike)
+### Native runtime prototype (experimental, Linux-only spike)
 
-The [native Rust viewer](native/glb-viewer-rs/README.md) explores the lightweight-runtime direction from issue #42: a single ~2 MB X11 binary with a CPU z-buffer renderer, orbit/pan/zoom, wireframe, `--info`, `--screenshot`, and Ubuntu `.deb` / AppImage build scripts. It has no browser or WebView dependency. It is an experimental preview: textures, PBR, animation, and OBJ/STL are not implemented, and it is not part of the stable Windows release yet.
+The [native Rust viewer](native/glb-viewer-rs/README.md) is an experimental Linux/X11 starting point for V2, not the finished V2 application. Textures, PBR, animation, broad format coverage, Windows/macOS support and production desktop integration remain incomplete.
 
 ```bash
 cd native/glb-viewer-rs
@@ -87,7 +87,7 @@ The browser viewer is the quickest way to preview a model on supported browsers 
 
 ## Roadmap
 
-The current stable release is **v1.1.4**. It includes undoable hierarchy operations, supported PBR material edits, animation playback controls, 20 local MCP tools, optional lossless Meshopt compression for eligible GLB data, and a collapsible viewport toolbar with action-specific icons. The editor remains intentionally focused rather than attempting to recreate all of Blender.
+The current stable release is **v1.1.5**. It includes undoable hierarchy operations, supported PBR material edits, animation playback controls, 20 local MCP tools, optional lossless Meshopt compression for eligible GLB data, and a collapsible viewport toolbar with action-specific icons. The editor remains intentionally focused rather than attempting to recreate all of Blender.
 
 V2 is still in progress, not complete. Deeper animation timeline authoring, physics/simulation, advanced mesh modeling, plugin/runtime architecture and ecosystem workflows remain future work and require separate validation. The current release delivers a useful scoped editing milestone; it does not claim that every V2 workstream is finished.
 

@@ -1,6 +1,6 @@
 # Platform Support
 
-GLB Viewer v1.1.4 has two ways to use it: the Windows desktop workflow and the browser-based viewer. They have different setup and network requirements.
+GLB Viewer v1.1.5 has two ways to use it: the Windows desktop workflow and the browser-based viewer. They have different setup and network requirements.
 
 ## At a glance
 
@@ -39,7 +39,7 @@ The browser viewer uses the project's local Three.js files when opened from the 
 
 ## Downloads and releases
 
-The current stable release is **v1.1.4**. The [latest GitHub release](https://github.com/VeloraTech/GLB-Viewer/releases/latest) is the source of truth for release notes and available packages. The Windows installer is attached to releases that publish it; other platforms currently use the browser viewer.
+The current stable release is **v1.1.5**. The [latest GitHub release](https://github.com/VeloraTech/GLB-Viewer/releases/latest) is the source of truth for release notes and available packages. The Windows installer is attached to releases that publish it; other platforms currently use the browser viewer.
 
 ## Platform support questions
 

@@ -1,3 +1,12 @@
+## [v1.1.5] — 2026-12-19
+
+- Redesigns the viewport toolbar into labelled action groups with a compact collapsed rail.
+- Improves pan-mode cursor and active-state feedback.
+- Reworks skeleton, UV and geometry inspection summaries into aligned, readable layouts.
+- Adds browser and packaged-app regression coverage for the updated viewport and inspection workflows.
+
+PR: [#76](https://github.com/VeloraTech/GLB-Viewer/pull/76) · [Release](https://github.com/VeloraTech/GLB-Viewer/releases/tag/v1.1.5) · [Compare v1.1.4...v1.1.5](https://github.com/VeloraTech/GLB-Viewer/compare/v1.1.4...v1.1.5)
+
 ## [v1.1.4] — 2026-12-18
 
 - Adds a collapsible viewport toolbar to give the model more room when the full action rail is not needed; the collapsed state is remembered locally.
