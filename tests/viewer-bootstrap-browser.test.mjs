@@ -141,8 +141,14 @@ try {
     }
     if (await page.locator('#validation-download').isDisabled()) throw new Error('Validation failure did not provide a downloadable report.');
     const downloadPromise = page.waitForEvent('download');
-    await page.locator('#validation-download').click();
-    await downloadPromise;
+    // The handler creates a blob URL and clicks a temporary download anchor.
+    // Trigger the button in-page so Playwright does not wait for a navigation
+    // that is not part of this download flow.
+    await page.locator('#validation-download').evaluate(button => button.click());
+    const download = await downloadPromise;
+    if (!download.suggestedFilename().endsWith('.validation.report.json')) {
+      throw new Error('Validation report download used an unexpected filename: ' + download.suggestedFilename());
+    }
     await page.locator('#validation-close').click();
     if (await page.locator('#validation-dialog').evaluate(element => element.open)) throw new Error('Validation dialog close button did not dismiss the dialog.');
     console.log('PASS: Validation error dialog remains interactive and downloads a failure report.');
