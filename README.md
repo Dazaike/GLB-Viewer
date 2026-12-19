@@ -87,11 +87,11 @@ The browser viewer is the quickest way to preview a model on supported browsers 
 
 ## Roadmap
 
-The current stable release is **v1.1.5**. It includes undoable hierarchy operations, supported PBR material edits, animation playback controls, 20 local MCP tools, optional lossless Meshopt compression for eligible GLB data, and a collapsible viewport toolbar with action-specific icons. The editor remains intentionally focused rather than attempting to recreate all of Blender.
+V1.1.5 is the current stable browser-based viewer and Windows launcher release. **V2 starts with a standalone native desktop application**, targeting Windows, Linux and macOS from the beginning. The native runtime and performance benchmark programme come first; the core workspace, animation timelines, modeling, physics/simulation, plugin architecture and ecosystem follow on that foundation. Android APK and iOS IPA are future possibilities, not initial V2 commitments.
 
-V2 is still in progress, not complete. Deeper animation timeline authoring, physics/simulation, advanced mesh modeling, plugin/runtime architecture and ecosystem workflows remain future work and require separate validation. The current release delivers a useful scoped editing milestone; it does not claim that every V2 workstream is finished.
+We will benchmark the existing V1 workflow against the native app throughout development, including startup, process count, total RAM, CPU/GPU use, model loading, frame times and cleanup on modest hardware. The experimental Linux Rust prototype is a starting point, not a completed cross-platform application.
 
-See [ROADMAP.md](ROADMAP.md) for the current direction and remaining scope. We are also investigating a genuinely lightweight native runtime in [issue #42](https://github.com/VeloraTech/GLB-Viewer/issues/42) and welcome architecture feedback and collaborators.
+See [ROADMAP.md](ROADMAP.md), [P1_BENCHMARKS.md](docs/P1_BENCHMARKS.md) and [issue #42](https://github.com/VeloraTech/GLB-Viewer/issues/42).
 
 ## Privacy
 
