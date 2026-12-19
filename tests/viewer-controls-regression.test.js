@@ -72,3 +72,29 @@ test('dynamic toolbar labels update without replacing their SVG icons', () => {
   assert.match(viewerSource, /setToolbarButtonLabel\('orbit-preview-btn'/);
   assert.match(viewerSource, /button::before,#toolbar button::after \{ content:none !important/);
 });
+
+test('viewport toolbar is a grouped tool dock with a useful expanded and compact state', () => {
+  for (const group of ['File','Export','Camera','Interaction','Utilities']) {
+    assert.match(viewerSource, new RegExp('class="toolbar-group" aria-label="'+group+'"'));
+  }
+  assert.match(viewerSource, /#toolbar \{[^}]*width:204px/s);
+  assert.match(viewerSource, /#toolbar\.is-collapsed \{ width:48px; \}/);
+  assert.match(viewerSource, /querySelectorAll\('#toolbar-actions button\[data-toolbar-action\]'\)/);
+});
+
+test('pan mode changes the viewport cursor and preserves its semantic icon', () => {
+  assert.match(viewerSource, /#canvas\.pan-mode \{ cursor:grab; \}/);
+  assert.match(viewerSource, /#canvas\.pan-mode:active \{ cursor:grabbing; \}/);
+  assert.match(viewerSource, /renderer\.domElement\.classList\.toggle\('pan-mode',panMode\)/);
+  assert.match(viewerSource, /setToolbarButtonLabel\('pan-mode-btn',panMode\?/);
+  assert.doesNotMatch(viewerSource, /button\.classList\.toggle\('active',panMode\); button\.textContent=/);
+});
+
+test('inspect tab uses aligned label-value rows across its data sections', () => {
+  assert.match(viewerSource, /id="skeleton-summary" class="inspect-detail-list"/);
+  assert.match(viewerSource, /id="uv-summary" class="inspect-detail-list"/);
+  assert.match(viewerSource, /className='inspect-detail-list'/);
+  assert.match(viewerSource, /\['Geometry type',detail\.geometryType\]/);
+  assert.match(viewerSource, /\['Attributes',flags\.join/);
+  assert.match(viewerSource, /\.inspect-detail-list \{ display:grid; grid-template-columns/);
+});
