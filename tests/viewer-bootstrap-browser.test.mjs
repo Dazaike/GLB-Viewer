@@ -104,16 +104,30 @@ try {
     if (await page.locator('#material-roughness').isDisabled()) throw new Error('Roughness control stayed disabled after opening Materials.');
     console.log('PASS: Materials workspace selects an editable mesh and enables PBR controls.');
 
-    // The compact toolbar must stay inside the viewport and expose expanded labels.
-    await page.locator('#frame-all-btn').click();
-    const toolbarBounds = await page.locator('#toolbar').boundingBox();
-    const toolbarDirection = await page.locator('#toolbar').evaluate(element => getComputedStyle(element).flexDirection);
+    // The expanded toolbar is a labelled, grouped dock; collapsed mode is a compact icon rail.
+    const toolbar = page.locator('#toolbar');
+    const toolbarBounds = await toolbar.boundingBox();
     if (!toolbarBounds || toolbarBounds.x + toolbarBounds.width > 1280 || toolbarBounds.y < 0 || toolbarBounds.y + toolbarBounds.height > 800) throw new Error('Toolbar extends beyond the viewport.');
-    if (toolbarDirection !== 'column') throw new Error('Main toolbar is not using the fixed vertical tool-rail layout.');
-    if (!(await page.locator('#frame-all-btn').evaluate(element => element.classList.contains('is-expanded')))) {
-      throw new Error('Toolbar button did not expand its label on click.');
+    if (Math.round(toolbarBounds.width) < 180) throw new Error('Expanded toolbar is still an icon-only strip.');
+    for (const group of ['File', 'Export', 'Camera', 'Interaction', 'Utilities']) {
+      if (!(await toolbar.locator('.toolbar-group[aria-label="' + group + '"]').isVisible())) throw new Error('Missing visible toolbar group: ' + group);
     }
-    console.log('PASS: Compact toolbar stays within the viewport and expands the selected tool label.');
+    if (!(await page.locator('#frame-all-btn .toolbar-action-label').isVisible())) throw new Error('Expanded toolbar does not show persistent action labels.');
+    await page.locator('#toolbar-toggle').click();
+    if (!(await toolbar.evaluate(element => element.classList.contains('is-collapsed')))) throw new Error('Toolbar did not collapse.');
+    if (Math.round((await toolbar.boundingBox()).width) > 60) throw new Error('Collapsed toolbar did not become compact.');
+    await page.locator('#toolbar-toggle').click();
+    if (await toolbar.evaluate(element => element.classList.contains('is-collapsed'))) throw new Error('Toolbar did not expand.');
+    console.log('PASS: Expanded tool dock shows grouped labels; collapsed mode becomes a compact icon rail.');
+
+    await page.locator('#pan-mode-btn').click();
+    const panCursor = await page.locator('#canvas').evaluate(element => getComputedStyle(element).cursor);
+    if (panCursor !== 'grab') throw new Error('Pan mode did not change the viewport cursor to grab.');
+    if (!(await page.locator('#pan-mode-btn .toolbar-action-icon svg').count())) throw new Error('Pan mode removed its semantic icon.');
+    await page.locator('#pan-mode-btn').click();
+    const normalCursor = await page.locator('#canvas').evaluate(element => getComputedStyle(element).cursor);
+    if (normalCursor === 'grab') throw new Error('Exiting pan mode did not restore the viewport cursor.');
+    console.log('PASS: Pan mode switches grab cursor and preserves the toolbar icon.');
 
     // Khronos may be absent in a source checkout; the failure state must still
     // leave the dialog interactive and provide a downloadable diagnostic report.
@@ -127,16 +141,28 @@ try {
     }
     if (await page.locator('#validation-download').isDisabled()) throw new Error('Validation failure did not provide a downloadable report.');
     const downloadPromise = page.waitForEvent('download');
-    await page.locator('#validation-download').click();
-    await downloadPromise;
+    // The handler creates a blob URL and clicks a temporary download anchor.
+    // Trigger the button in-page so Playwright does not wait for a navigation
+    // that is not part of this download flow.
+    await page.locator('#validation-download').evaluate(button => button.click());
+    const download = await downloadPromise;
+    if (!download.suggestedFilename().endsWith('.validation.report.json')) {
+      throw new Error('Validation report download used an unexpected filename: ' + download.suggestedFilename());
+    }
     await page.locator('#validation-close').click();
     if (await page.locator('#validation-dialog').evaluate(element => element.open)) throw new Error('Validation dialog close button did not dismiss the dialog.');
     console.log('PASS: Validation error dialog remains interactive and downloads a failure report.');
 
     await page.locator('[data-workspace="inspect"]').click();
-    const inspectionDisplay = await page.locator('#model-inspection').evaluate(element => getComputedStyle(element).display);
-    if (inspectionDisplay !== 'grid') throw new Error('Model inspection metrics are not arranged in a side-by-side grid.');
-    console.log('PASS: Model inspection uses a compact side-by-side label/value layout.');
+    for (const selector of ['#model-inspection', '#skeleton-summary', '#uv-summary']) {
+      const display = await page.locator(selector).evaluate(element => getComputedStyle(element).display);
+      if (display !== 'grid') throw new Error(selector + ' is not arranged in a side-by-side label/value grid.');
+    }
+    const geometryDetail = page.locator('#geometry-inspection .inspect-detail-list').first();
+    if (!(await geometryDetail.isVisible())) throw new Error('Geometry details are not rendered as label/value rows.');
+    const geometryColumns = await geometryDetail.evaluate(element => getComputedStyle(element).gridTemplateColumns);
+    if (!geometryColumns || geometryColumns === 'none') throw new Error('Geometry detail labels and values are not aligned in columns.');
+    console.log('PASS: Model, skeleton, UV and geometry inspection use aligned label/value rows.');
 
     console.log('PASS: selected /__model file loads through the desktop startup route.');
     await page.close();
