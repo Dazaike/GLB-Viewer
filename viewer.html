@@ -967,6 +967,9 @@ const viewportWorkspace = new ViewportWorkspace({ THREE, scene, camera, controls
 function setPanMode(enabled) {
   panMode=Boolean(enabled); controls.enabled=!panMode;
   renderer.domElement.classList.toggle('pan-mode',panMode);
+  // The renderer canvas is nested inside #canvas; mirror the mode on its host
+  // so viewport-level cursor inspection and hit testing stay consistent.
+  document.getElementById('canvas').classList.toggle('pan-mode',panMode);
   const button=document.getElementById('pan-mode-btn');
   button.classList.toggle('active',panMode);
   button.setAttribute('aria-pressed',String(panMode));
