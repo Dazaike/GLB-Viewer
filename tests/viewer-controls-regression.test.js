@@ -70,7 +70,12 @@ test('dynamic toolbar labels update without replacing their SVG icons', () => {
   assert.match(viewerSource, /setToolbarButtonLabel\('projection-toggle'/);
   assert.match(viewerSource, /setToolbarButtonLabel\('bg-toggle'/);
   assert.match(viewerSource, /setToolbarButtonLabel\('orbit-preview-btn'/);
-  assert.match(viewerSource, /button::before,#toolbar button::after \{ content:none !important/);
+  assert.match(viewerSource, /const labelNode=button\?\.querySelector\('\.toolbar-action-label'\)/);
+  assert.match(viewerSource, /if\(labelNode\)labelNode\.textContent=label/);
+  assert.match(viewerSource, /button\.replaceChildren\(icon,text\)/);
+  const labelUpdater = viewerSource.match(/function setToolbarButtonLabel\(id,label\) \{([\s\S]*?)\n\}/)?.[1] || '';
+  assert.match(labelUpdater, /labelNode\.textContent=label/);
+  assert.doesNotMatch(labelUpdater, /button\.textContent\s*=|button\.replaceChildren\(/);
 });
 
 test('viewport toolbar is a grouped tool dock with a useful expanded and compact state', () => {
