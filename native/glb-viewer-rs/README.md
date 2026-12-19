@@ -60,6 +60,10 @@ benchmarks; treat them as a baseline, not a performance guarantee.
 - Packaging and CI target Ubuntu 24.04 x86_64; ARM64 and older distributions
   have not been validated.
 
-## Development roadmap
+## V2 development role
 
-See ROADMAP.md for staged validation and the native-runtime architecture plan.
+This prototype is an implementation spike for the first V2 phase: standalone runtime, multi-OS architecture and continuous performance benchmarking against V1. It is not yet feature-complete or suitable as the production V2 foundation without further architecture and rendering work.
+
+Next: establish repeatable V1 baselines, evaluate cross-platform windowing/rendering choices, improve GLB/glTF correctness and rendering, and benchmark each milestone. Do not treat the current CPU renderer's measurements as representative of a final GPU renderer.
+
+See [ROADMAP.md](../../ROADMAP.md) and [V2 native runtime research](../../docs/LIGHTWEIGHT_RUNTIME_RESEARCH.md).
