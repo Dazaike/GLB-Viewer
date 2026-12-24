@@ -1,3 +1,13 @@
+## [v1.2.0] — unreleased
+
+- New React, Tailwind CSS and shadcn/ui interface with light, dark and system themes, keyboard shortcuts and a command palette.
+- Animation timeline over the viewport; drag animated parts to pose them.
+- Drag-and-drop overlay, recent files, reload, reload-on-change, copy screenshot.
+- Lighting and view settings are saved on disk and survive restarts; save your own lighting default. New built-in default lighting (Dramatic).
+- 27 clearer MCP tools, including opening files, lighting, camera orbit and animation-frame screenshots (tool names changed).
+- Fixes: requests dropped with "fetch failed" on Windows; settings lost on every launch; auto-update rejecting a valid module; stale MCP sessions; screenshots and clip lists empty right after launch; .gltf/.obj/.stl opened through the launcher losing their type and companion files; hidden objects being clickable; viewport-only lighting changes marking the model unsaved; exports baking a posed animation frame.
+- The Plugins and Extensions placeholder panels were removed.
+
 ## [v1.1.5] — 2026-12-19
 
 - Redesigns the viewport toolbar into labelled action groups with a compact collapsed rail.
