@@ -89,7 +89,7 @@ The browser viewer is the quickest way to preview a model on supported browsers 
 
 ## Roadmap
 
-V1.1.5 is the current stable browser-based viewer and Windows launcher release. **V2 starts with a standalone native desktop application**, targeting Windows, Linux and macOS from the beginning. The native runtime and performance benchmark programme come first; the core workspace, animation timelines, modeling, physics/simulation, plugin architecture and ecosystem follow on that foundation. Android APK and iOS IPA are future possibilities, not initial V2 commitments.
+V1.2.0 is the current stable browser-based viewer and Windows launcher release. **V2 starts with a standalone native desktop application**, targeting Windows, Linux and macOS from the beginning. The native runtime and performance benchmark programme come first; the core workspace, animation timelines, modeling, physics/simulation, plugin architecture and ecosystem follow on that foundation. Android APK and iOS IPA are future possibilities, not initial V2 commitments.
 
 We will benchmark the existing V1 workflow against the native app throughout development, including startup, process count, total RAM, CPU/GPU use, model loading, frame times and cleanup on modest hardware. The experimental Linux Rust prototype is a starting point, not a completed cross-platform application.
 

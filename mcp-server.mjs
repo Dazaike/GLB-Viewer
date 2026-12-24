@@ -79,7 +79,7 @@ const TOOLS = [
       preset: oneOf(['front', 'back', 'left', 'right', 'top', 'bottom'], 'Framed preset view, applied first.'),
       azimuth_deg: number('Angle around the model; 0 is the front, 90 the right side.', -360, 360),
       elevation_deg: number('Angle above the horizon; negative looks from below.', -90, 90),
-      zoom_percent: number('100 is the framed distance.', 25, 300),
+      zoom_percent: number('100 is the framed distance; larger is closer, with no upper limit.', 0.0001),
     })),
   tool('fit_view', 'Fit to view', 'Frame one object, or the whole model, keeping the current camera direction.', object({ object_id: objectId })),
   tool('set_shading_mode', 'Set shading', 'Show materials, wireframe or normals. Does not edit materials.', object({ mode: oneOf(['material', 'wireframe', 'normal'], 'Shading mode.') }, ['mode'])),

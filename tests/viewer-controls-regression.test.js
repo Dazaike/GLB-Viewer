@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getEditableMaterialSlots } from '../src/editor/MaterialSlots.js';
-import { MAX_ZOOM_PERCENT, MIN_ZOOM_PERCENT, ZOOM_STEP_PERCENT, nextZoomPercent } from '../src/editor/ZoomLevel.js';
+import { Vector3 } from '../three/build/three.module.js';
+import { MIN_ORBIT_DISTANCE, formatZoom, nextZoomPercent, zoomAbout } from '../src/editor/ZoomLevel.js';
 
 test('material controls resolve original GLB materials while temporary viewport shading is active', () => {
   const original = { name: 'GLB material' };
@@ -19,11 +20,28 @@ test('material controls preserve multi-material slots and ignore non-mesh select
   assert.deepEqual(getEditableMaterialSlots(null, new Map()), []);
 });
 
-test('zoom changes in steady 15-point increments and clamps at 25%-300%', () => {
-  assert.equal(ZOOM_STEP_PERCENT, 15);
-  assert.equal(nextZoomPercent(100, 1), 115);
-  assert.equal(nextZoomPercent(115, -1), 100);
-  assert.equal(nextZoomPercent(295, 1), MAX_ZOOM_PERCENT);
-  assert.equal(nextZoomPercent(25, -1), MIN_ZOOM_PERCENT);
+test('zoom buttons multiply the view with no upper or lower limit', () => {
+  assert.equal(nextZoomPercent(100, 1), 125);
+  assert.equal(nextZoomPercent(125, -1), 100);
+  assert.equal(nextZoomPercent(1_000_000, 1), 1_250_000);
+  assert.equal(nextZoomPercent(1, -1), 0.8);
   assert.throws(() => nextZoomPercent(100, 0), /direction/);
+  assert.throws(() => nextZoomPercent(0, 1), /positive/);
+});
+
+test('wheel zoom closes in on the point under the cursor without ever reaching or crossing it', () => {
+  const position = new Vector3(0, 0, 10), target = new Vector3(0, 0, 0), pivot = new Vector3(1, 0.5, 2);
+  const ray = pivot.clone().sub(position).normalize();
+  for (let step = 0; step < 60; step += 1) zoomAbout(position, target, pivot, 0.8);
+  const remaining = pivot.clone().sub(position);
+  assert.ok(remaining.length() > 0 && remaining.length() < 1e-4);
+  assert.ok(remaining.normalize().distanceTo(ray) < 1e-6, 'the point stays on the same cursor ray');
+  for (let step = 0; step < 500; step += 1) zoomAbout(position, target, pivot, 0.8);
+  assert.ok(position.distanceTo(target) >= MIN_ORBIT_DISTANCE * 0.999 && Number.isFinite(position.x));
+});
+
+test('large and tiny zoom values stay readable', () => {
+  assert.equal(formatZoom(100), '100%');
+  assert.equal(formatZoom(2.4), '2.4%');
+  assert.equal(formatZoom(1_250_000), '1.3M%');
 });

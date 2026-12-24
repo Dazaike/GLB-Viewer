@@ -31,7 +31,7 @@ import { OrbitPreview } from '../../../src/editor/OrbitPreview.js';
 import { SceneRuntime } from '../../../src/editor/SceneRuntime.js';
 import { ViewportInteraction } from '../../../src/editor/ViewportInteraction.js';
 import { ViewportWorkspace } from '../../../src/editor/ViewportWorkspace.js';
-import { MAX_ZOOM_PERCENT, MIN_ZOOM_PERCENT, nextZoomPercent } from '../../../src/editor/ZoomLevel.js';
+import { MIN_ORBIT_DISTANCE, nextZoomPercent, zoomAbout } from '../../../src/editor/ZoomLevel.js';
 
 import {
   FACTORY_LIGHTING, mergeSavedLighting, presetNameFor, sanitizeLighting,
@@ -175,6 +175,7 @@ export class Viewer {
     this.orthographic = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.001, 10000);
     this.viewHeight = 4;
     this.baseDistance = 3;
+    this.clipLimits = { near: this.perspective.near, far: this.perspective.far };
 
     const controls = this.controls = new OrbitControls(this.camera, renderer.domElement);
     controls.enableDamping = !reducedMotion.matches;
@@ -182,6 +183,7 @@ export class Viewer {
     controls.rotateSpeed = 0.8;
     reducedMotion.addEventListener('change', event => { controls.enableDamping = !event.matches; });
     controls.addEventListener('change', () => this.#syncZoom());
+    controls.minDistance = MIN_ORBIT_DISTANCE;
     controls.addEventListener('start', () => queueMicrotask(() => this.#syncOrbit()));
 
     this.ambient = new THREE.AmbientLight(0xffffff, 1);
@@ -249,6 +251,9 @@ export class Viewer {
         this.skeletonHelper?.update?.();
         this.boundsHelper?.update();
         this.controls.update();
+        // OrbitControls skips 'change' for sub-millimetre moves, so deep zooms are synced every frame
+        this.#syncZoom();
+        this.#syncClip();
         this.orbitPreview.update(delta);
         this.renderer.render(this.scene, this.camera);
       },
@@ -1391,12 +1396,10 @@ export class Viewer {
       ? new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - angles[1]), THREE.MathUtils.degToRad(angles[0]))
       : this.camera.position.clone().sub(this.controls.target).normalize();
     if (direction.lengthSq() < 1e-8) direction.set(0, 0, 1);
-    this.controls.minDistance = 0;
-    this.controls.maxDistance = Infinity;
     this.controls.target.copy(sphere.center);
     this.camera.position.copy(sphere.center).addScaledVector(direction, distance);
-    this.perspective.near = Math.max(radius / 500, 0.0001);
-    this.perspective.far = Math.max(distance * 100, 100);
+    this.clipLimits = { near: Math.max(radius / 500, 0.0001), far: Math.max(distance * 100, 100) };
+    Object.assign(this.perspective, this.clipLimits);
     this.perspective.updateProjectionMatrix();
     this.viewHeight = 2.15 * radius / Math.min(1, this.perspective.aspect);
     this.orthographic.zoom = 1;
@@ -1446,34 +1449,73 @@ export class Viewer {
 
   #resetZoomBaseline() {
     this.baseDistance = Math.max(this.camera.position.distanceTo(this.controls.target), 1e-4);
-    this.controls.minDistance = this.baseDistance / (MAX_ZOOM_PERCENT / 100);
-    this.controls.maxDistance = this.baseDistance / (MIN_ZOOM_PERCENT / 100);
-    Object.assign(this.orthographic, { minZoom: MIN_ZOOM_PERCENT / 100, maxZoom: MAX_ZOOM_PERCENT / 100 });
     this.#set({ zoom: 100 });
   }
 
   #syncZoom() {
     const raw = this.camera === this.orthographic
       ? this.orthographic.zoom * 100
-      : (this.baseDistance / Math.max(this.camera.position.distanceTo(this.controls.target), 1e-6)) * 100;
-    const zoom = Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, Math.round(raw)));
-    if (zoom !== this.state.zoom) this.#set({ zoom });
+      : (this.baseDistance / this.camera.position.distanceTo(this.controls.target)) * 100;
+    const zoom = Number(raw.toPrecision(4));
+    if (Number.isFinite(zoom) && zoom !== this.state.zoom) this.#set({ zoom });
+  }
+
+  /** Clip planes follow the camera in, so a deep zoom is not sliced open by the near plane. */
+  #syncClip() {
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const near = Math.min(this.clipLimits.near, distance / 100);
+    const far = Math.max(this.clipLimits.far, distance * 10);
+    if (near === this.perspective.near && far === this.perspective.far) return;
+    Object.assign(this.perspective, { near, far });
+    this.perspective.updateProjectionMatrix();
   }
 
   setZoom(percent) {
-    const zoom = Math.max(MIN_ZOOM_PERCENT, Math.min(MAX_ZOOM_PERCENT, Math.round(percent)));
+    const zoom = Number(percent);
+    if (!Number.isFinite(zoom) || zoom <= 0) throw new TypeError('Zoom must be a positive number.');
     if (this.camera === this.orthographic) {
       this.orthographic.zoom = zoom / 100;
       this.orthographic.updateProjectionMatrix();
     } else {
       const offset = this.camera.position.clone().sub(this.controls.target);
-      this.camera.position.copy(this.controls.target).add(offset.setLength(this.baseDistance / (zoom / 100)));
+      this.camera.position.copy(this.controls.target).add(offset.setLength(Math.max(this.baseDistance / (zoom / 100), MIN_ORBIT_DISTANCE)));
     }
     this.controls.update();
-    this.#set({ zoom });
+    this.#syncZoom();
+    this.#syncClip();
   }
 
   stepZoom(direction) { this.setZoom(nextZoomPercent(this.state.zoom, direction)); }
+
+  /** Wheel zoom toward whatever is under the cursor; `factor` below 1 moves closer. */
+  #zoomAt(event, factor) {
+    const last = this.wheelPivot;
+    // Zooming about a point keeps it under the cursor, so a steady spin reuses one raycast
+    const reuse = last && event.timeStamp - last.time < 600 && Math.abs(event.clientX - last.x) < 3
+      && Math.abs(event.clientY - last.y) < 3 && last.quaternion.angleTo(this.camera.quaternion) < 1e-4;
+    let point = reuse ? last.point : null;
+    if (!point) {
+      point = this.#raycast(event, [this.model], true)[0]?.point;
+      // Over empty space: the spot on the cursor ray level with the orbit point
+      if (!point) point = this.raycaster.ray.at(this.camera.position.distanceTo(this.controls.target), new THREE.Vector3());
+    }
+    this.wheelPivot = { point, x: event.clientX, y: event.clientY, time: event.timeStamp, quaternion: this.camera.quaternion.clone() };
+
+    if (this.camera === this.orthographic) {
+      const forward = this.camera.getWorldDirection(new THREE.Vector3());
+      const shift = point.clone().sub(this.camera.position);
+      shift.addScaledVector(forward, -shift.dot(forward)).multiplyScalar(1 - factor);
+      this.camera.position.add(shift);
+      this.controls.target.add(shift);
+      this.orthographic.zoom /= factor;
+      this.orthographic.updateProjectionMatrix();
+    } else {
+      zoomAbout(this.camera.position, this.controls.target, point, factor);
+    }
+    this.controls.update();
+    this.#syncZoom();
+    this.#syncClip();
+  }
 
   setProjection(projection) {
     const orthographic = projection === 'orthographic';
@@ -1491,8 +1533,6 @@ export class Viewer {
       this.#syncFrustum();
     } else {
       this.baseDistance = this.viewHeight / (2 * half);
-      this.controls.minDistance = this.baseDistance / (MAX_ZOOM_PERCENT / 100);
-      this.controls.maxDistance = this.baseDistance / (MIN_ZOOM_PERCENT / 100);
       const offset = previous.position.clone().sub(this.controls.target);
       next.position.copy(this.controls.target).add(offset.setLength(this.baseDistance / (zoom / 100)));
     }
@@ -1544,6 +1584,17 @@ export class Viewer {
       onSelect: (_object, hits, event) => this.#clickSelect(hits, event),
     });
     this.viewport.scene.children = this.scene.children;
+
+    // Capture phase runs before OrbitControls' own wheel handler, which only zooms toward the orbit point
+    this.renderer.domElement.addEventListener('wheel', event => {
+      if (!this.model || !this.controls.enabled) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const pixels = event.deltaY * [1, 16, 100][event.deltaMode];
+      this.controls.dispatchEvent({ type: 'start' });
+      this.#zoomAt(event, Math.exp(pixels * (event.ctrlKey ? 0.01 : 0.0015)));
+      this.controls.dispatchEvent({ type: 'end' });
+    }, { capture: true, passive: false });
 
     let hoverAt = 0;
     this.renderer.domElement.addEventListener('pointermove', event => {

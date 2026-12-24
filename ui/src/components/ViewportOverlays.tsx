@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { IconButton } from "@/components/controls";
+import { formatZoom } from "../../../src/editor/ZoomLevel.js";
 import { attempt } from "@/components/Rail";
 import { formatBytes, useViewer, useViewerState } from "@/lib/viewer-context";
 
@@ -61,9 +62,9 @@ export function ZoomAndStats() {
   return (
     <>
       <div role="group" aria-label="Viewport zoom" className="glass absolute top-3 right-3 flex items-center gap-0.5 rounded-lg p-0.5">
-        <IconButton label="Zoom out" disabled={zoom <= 25} onClick={() => viewer.stepZoom(-1)}><Minus /></IconButton>
-        <output aria-live="polite" className="w-11 text-center text-xs tabular-nums">{zoom}%</output>
-        <IconButton label="Zoom in" disabled={zoom >= 300} onClick={() => viewer.stepZoom(1)}><Plus /></IconButton>
+        <IconButton label="Zoom out" disabled={!model} onClick={() => viewer.stepZoom(-1)}><Minus /></IconButton>
+        <output aria-live="polite" className="min-w-11 px-1 text-center text-xs tabular-nums">{formatZoom(zoom)}</output>
+        <IconButton label="Zoom in" disabled={!model} onClick={() => viewer.stepZoom(1)}><Plus /></IconButton>
       </div>
       {stats && model && (
         <p className="pointer-events-none absolute right-3 bottom-2 hidden text-xs text-muted-foreground tabular-nums lg:block">
