@@ -1,6 +1,6 @@
 {
   "name": "GLB Viewer",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "publisher": "VeloraTech",
   "website": "https://veloratech.github.io/GLB-Viewer/",
   "repository": "https://github.com/VeloraTech/GLB-Viewer",
@@ -168,5 +168,15 @@
     "changesModelData": false,
     "nativeRelayBuildRequirement": "NativeRelay's current main branch includes the hardware CLI, but the published PyPI v0.4.0 does not include that command. This optional integration currently requires a NativeRelay main-branch source build. GLB Viewer falls back to browser capabilities and measured frame times if NativeRelay is unavailable."
   },
-  "releaseDate": "2026-12-18"
+  "releaseDate": "2026-12-19",
+  "description": "Free, open-source GLB and glTF viewer. Open and inspect models online in a local browser session, or use the 64-bit Windows desktop workflow for Open With integration and a fuller local editor.",
+  "positioning": {
+    "primary": "Free online GLB and glTF viewer for local browser-based inspection",
+    "secondary": "Windows desktop GLB viewer with Open With integration and a fuller local editor",
+    "differentiators": [
+      "Selected model files are processed locally and are not uploaded to GLB Viewer application servers",
+      "Open-source MIT project",
+      "Focused inspection and light editing rather than a Blender replacement"
+    ]
+  }
 }
