@@ -25,6 +25,7 @@ SetupLogging=yes
 [InstallDelete]
 Type: files; Name: "{app}\viewer.html"
 Type: filesandordirs; Name: "{app}\src"
+Type: filesandordirs; Name: "{app}\app"
 
 [Files]
 Source: "..\launcher.exe"; DestDir: "{app}"; Flags: ignoreversion

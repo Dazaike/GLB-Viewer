@@ -7,7 +7,7 @@ export function Toaster() {
     <Sonner
       theme={dark ? "dark" : "light"}
       position="top-center"
-      offset={60}
+      offset={12}
       toastOptions={{ style: { background: "var(--popover)", color: "var(--popover-foreground)", borderColor: "var(--border)" } }}
     />
   );

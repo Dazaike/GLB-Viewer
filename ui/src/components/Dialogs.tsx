@@ -101,7 +101,7 @@ export function ValidationDialog({ open, onClose }: { open: boolean; onClose: ()
 const SHORTCUTS = [
   ["Ctrl K or F3", "Command search"], ["Ctrl O", "Open a model"], ["Space", "Play or pause animation"],
   ["F", "Frame selection or whole model"], ["Home", "Reset view"], ["1 / 3 / 7", "Front, right, top view"],
-  ["5", "Perspective or orthographic"], ["W / E / R", "Move, rotate, scale gizmo"], ["G", "Toggle grid"],
+  ["5", "Perspective or orthographic"], ["W / E / R", "Move, rotate, scale gizmo"], ["T", "Show or hide the animation bar"], ["G", "Toggle grid"],
   ["Z", "Cycle shading"], ["N", "Show or hide the side panel"], ["Delete", "Delete selection"],
   ["Ctrl Z / Ctrl Y", "Undo, redo"], ["Esc", "Clear selection"],
 ];

@@ -39,13 +39,13 @@ export default defineConfig({
       input: at('./ui/viewer.html'),
       // The validator's Node entry point is only used by the tests.
       external: id => id.endsWith('/gltf-validator/module.mjs'),
-      // Stable names keep the committed build readable and easy to update.
+      // Lazy chunks are content-hashed so an open tab never mixes two builds.
       output: {
         entryFileNames: 'viewer.js',
-        chunkFileNames: '[name].js',
+        chunkFileNames: '[name]-[hash].js',
         assetFileNames: '[name][extname]',
       },
     },
   },
-  worker: { format: 'es', rollupOptions: { output: { entryFileNames: '[name].js' } } },
+  worker: { format: 'es', rollupOptions: { output: { entryFileNames: '[name]-[hash].js' } } },
 });

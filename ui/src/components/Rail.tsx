@@ -1,6 +1,6 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import {
-  Box, Camera, Clipboard, Command, Download, FileDown, FolderOpen, History, Keyboard, Monitor, Moon,
+  Box, Camera, Clapperboard, Clipboard, Command, Download, FileDown, FolderOpen, History, Keyboard, Monitor, Moon,
   PanelRight, RefreshCw, Sun, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ import {
   DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub,
   DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { IconButton } from "@/components/controls";
 import { useViewer, useViewerState } from "@/lib/viewer-context";
 import type { Theme } from "@/lib/viewer-types";
@@ -24,11 +26,30 @@ export function attempt(action: () => unknown) {
     .catch((error: Error) => toast.error(error.message));
 }
 
-export function Header({ sidebarOpen, onToggleSidebar, onCommands, onShortcuts, browseRef }:
+/** A rail button that opens a menu: tooltip and menu both open towards the viewport. */
+function RailMenu({ label, icon, disabled, onOpen, className, children }:
+  { label: string; icon: ReactNode; disabled?: boolean; onOpen?: () => void; className?: string; children: ReactNode }) {
+  return (
+    <DropdownMenu onOpenChange={open => { if (open) onOpen?.(); }}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label={label} disabled={disabled}>{icon}</Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="left">{label}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent side="left" align="start" collisionPadding={8} className={className}>{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function Rail({ sidebarOpen, onToggleSidebar, onCommands, onShortcuts, browseRef }:
   { sidebarOpen: boolean; onToggleSidebar: () => void; onCommands: () => void; onShortcuts: () => void; browseRef: React.RefObject<(() => void) | null> }) {
   const viewer = useViewer();
   const model = useViewerState(state => state.model);
-  const dirty = useViewerState(state => state.dirty);
+  const hasClips = useViewerState(state => state.animation.clips.length > 0);
+  const timeline = useViewerState(state => state.timeline);
   const recent = useViewerState(state => state.recent);
   const watch = useViewerState(state => state.watch);
   const theme = useViewerState(state => state.theme);
@@ -41,23 +62,19 @@ export function Header({ sidebarOpen, onToggleSidebar, onCommands, onShortcuts, 
   browseRef.current = open;
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b bg-card px-2">
-      <div className="mr-1 flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+    <nav aria-label="Application" className="order-last flex w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto border-l bg-card py-2 [@media(max-height:520px)]:gap-0 [@media(max-height:520px)]:py-1">
+      <div className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
         <Box className="size-4" aria-hidden />
         <span className="sr-only">GLB Viewer</span>
       </div>
-      <Button size="sm" onClick={open}><FolderOpen />Open</Button>
+      <IconButton side="left" className="shrink-0" label="Open" shortcut="Ctrl O" onClick={open}><FolderOpen /></IconButton>
       <input ref={input} type="file" className="hidden" multiple accept={MODEL_ACCEPT} aria-hidden tabIndex={-1}
         onChange={event => {
           const files = Array.from(event.target.files || []);
           event.target.value = "";
           if (files.length) attempt(() => viewer.openFiles(files));
         }} />
-      <DropdownMenu onOpenChange={next => { if (next && LAUNCHED) void viewer.refreshSession(); }}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Recent files and more"><History /></Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-80">
+      <RailMenu label="Recent files and more" icon={<History />} className="w-80" onOpen={() => { if (LAUNCHED) void viewer.refreshSession(); }}>
           <DropdownMenuLabel>Recent files</DropdownMenuLabel>
           {recent.map(file => (
             <DropdownMenuItem key={file.path} title={file.path}
@@ -85,22 +102,12 @@ export function Header({ sidebarOpen, onToggleSidebar, onCommands, onShortcuts, 
               Reload when the file changes
             </DropdownMenuCheckboxItem>
           )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <IconButton label="Reload file" disabled={!model} onClick={() => attempt(() => viewer.reload())}><RefreshCw /></IconButton>
+      </RailMenu>
+      <IconButton side="left" className="shrink-0" label="Reload file" disabled={!model} onClick={() => attempt(() => viewer.reload())}><RefreshCw /></IconButton>
 
-      <div className="min-w-0 flex-1 px-2 text-center">
-        <span className="inline-flex max-w-full items-center gap-2" title={model?.path || model?.name}>
-          <span className="truncate font-medium">{model?.name ?? "No model"}</span>
-          {dirty && <span className="size-2 shrink-0 rounded-full bg-primary" role="status" aria-label="Unsaved edits" />}
-        </span>
-      </div>
+      <Separator className="my-1 !w-6" />
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" disabled={!model}><Download /><span className="hidden md:inline">Export</span></Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+      <RailMenu label="Export" icon={<Download />} disabled={!model} className="w-56">
           <DropdownMenuLabel>Export a copy</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => attempt(() => viewer.exportModel("glb"))}><FileDown />GLB</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => attempt(async () => {
@@ -111,25 +118,15 @@ export function Header({ sidebarOpen, onToggleSidebar, onCommands, onShortcuts, 
           })}><FileDown />GLB with Meshopt compression</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => attempt(() => viewer.exportModel("obj"))}><FileDown />OBJ (geometry)</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => attempt(() => viewer.exportModel("stl"))}><FileDown />STL (geometry)</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Screenshot"><Camera /></Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+      </RailMenu>
+      <RailMenu label="Screenshot" icon={<Camera />}>
           <DropdownMenuItem onSelect={() => attempt(() => viewer.screenshot("file"))}><Download />Save PNG</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => attempt(async () => { await viewer.screenshot("clipboard"); toast.success("Screenshot copied."); })}>
             <Clipboard />Copy to clipboard
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <IconButton label="Command search" shortcut="Ctrl K" onClick={onCommands}><Command /></IconButton>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label="Appearance and help">{theme === "light" ? <Sun /> : theme === "system" ? <Monitor /> : <Moon />}</Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+      </RailMenu>
+      <IconButton side="left" className="shrink-0" label="Command search" shortcut="Ctrl K" onClick={onCommands}><Command /></IconButton>
+      <RailMenu label="Appearance and help" icon={theme === "light" ? <Sun /> : theme === "system" ? <Monitor /> : <Moon />} className="w-48">
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>Theme</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -141,9 +138,15 @@ export function Header({ sidebarOpen, onToggleSidebar, onCommands, onShortcuts, 
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem onSelect={onShortcuts}><Keyboard />Keyboard shortcuts</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <IconButton label={sidebarOpen ? "Hide panel" : "Show panel"} shortcut="N" active={sidebarOpen} onClick={onToggleSidebar}><PanelRight /></IconButton>
-    </header>
+      </RailMenu>
+      <IconButton side="left" className="shrink-0" label={sidebarOpen ? "Hide panel" : "Show panel"} shortcut="N" active={sidebarOpen} onClick={onToggleSidebar}><PanelRight /></IconButton>
+      {hasClips && (
+        <>
+          <Separator className="my-1 !w-6" />
+          <IconButton side="left" className="shrink-0" label={timeline ? "Hide animation bar" : "Show animation bar"} shortcut="T" active={timeline}
+            onClick={() => viewer.setViewOption("timeline", !timeline)}><Clapperboard /></IconButton>
+        </>
+      )}
+    </nav>
   );
 }

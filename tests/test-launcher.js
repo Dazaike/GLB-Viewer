@@ -78,6 +78,11 @@ function rawGet(port, requestTarget) {
   if (!fs.existsSync(exe)) { fail('launcher executable exists', 'Build launcher.exe first'); return summary(); }
   if (fs.readFileSync(exe).subarray(0, 2).toString() !== 'MZ') { fail('valid Windows executable', 'Missing PE signature'); return summary(); }
   pass('launcher executable exists');
+  const image = fs.readFileSync(exe);
+  // IMAGE_OPTIONAL_HEADER.Subsystem: 2 is a windowed program, 3 opens a console.
+  const subsystem = image.readUInt16LE(image.readUInt32LE(0x3c) + 24 + 68);
+  if (subsystem === 2) pass('launcher opens no console window');
+  else fail('launcher opens no console window', 'subsystem ' + subsystem);
 
   // Canceling the native file picker must exit cleanly before a server/browser session starts.
   const pickerEnv = { ...process.env, GLB_VIEWER_TEST_CANCEL_FILE_PICKER: '1' };
@@ -221,6 +226,7 @@ function rawGet(port, requestTarget) {
   }
 
   await testSettingsAndFiles();
+  await testTabLifecycle();
 
   // Open With: the selected model must be served byte-for-byte.
   const child = spawn(exe, [sample], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GLB_VIEWER_TEST: '1' } });
@@ -347,6 +353,47 @@ async function testSettingsAndFiles() {
   } finally {
     first?.child.kill();
     second?.child.kill();
+    try { fs.rmSync(localAppData, { recursive: true, force: true }); } catch {}
+  }
+}
+
+async function testTabLifecycle() {
+  const localAppData = fs.mkdtempSync(path.join(os.tmpdir(), 'glb-viewer-tabs-'));
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let launcher = null;
+  try {
+    launcher = await startLauncher(localAppData);
+    const { child, port, headers } = launcher;
+    const exited = new Promise(resolve => child.once('exit', resolve));
+    const open = tab => request(port, 'GET', '/__settings', { ...headers, 'X-GLB-Tab': tab });
+    const close = tab => request(port, 'POST', '/__bye', { ...headers, 'X-GLB-Tab': tab });
+    await get(port, '/viewer.html');
+    await open('a');
+    await open('b');
+    await close('a');
+    await wait(6500);
+    if (child.exitCode === null) pass('closing one of two tabs keeps the server running');
+    else fail('closing one of two tabs keeps the server running', 'exited');
+
+    // Reload: goodbye, the page again, then a slow start before its script reports in.
+    await close('b');
+    await get(port, '/viewer.html');
+    await open('b'); // a late write from the closed tab must not count as a new tab
+    await wait(6500);
+    if (child.exitCode === null) pass('a reload that is still loading keeps the server running');
+    else fail('a reload that is still loading keeps the server running', 'exited');
+
+    await open('c');
+    await close('c');
+    const started = Date.now();
+    const code = await Promise.race([exited, wait(9000).then(() => 'still running')]);
+    const session = path.join(localAppData, 'GLBViewer', 'mcp-sessions', port + '.json');
+    if (code === 0 && !fs.existsSync(session)) pass(`closing the last tab stops the server (${Date.now() - started} ms)`);
+    else fail('closing the last tab stops the server', `exit ${code}, session file ${fs.existsSync(session)}`);
+  } catch (error) {
+    fail('tab lifecycle', error.stack || error.message);
+  } finally {
+    launcher?.child.kill();
     try { fs.rmSync(localAppData, { recursive: true, force: true }); } catch {}
   }
 }

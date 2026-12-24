@@ -5,7 +5,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CommandMenu } from "@/components/CommandMenu";
 import { ConfirmDialog, ShortcutsDialog, ValidationDialog } from "@/components/Dialogs";
-import { attempt, Header } from "@/components/Header";
+import { attempt, Rail } from "@/components/Rail";
 import { InspectPanel } from "@/components/panels/InspectPanel";
 import { LightingPanel } from "@/components/panels/LightingPanel";
 import { MaterialSection, TransformSection } from "@/components/panels/ObjectPanel";
@@ -37,7 +37,7 @@ function StatusOverlays({ onOpenFile }: { onOpenFile: () => void }) {
       )}
       {error && (
         <div role="alert" className="glass absolute top-1/2 left-1/2 w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl p-4 text-center">
-          <h1 className="text-sm font-medium">This file could not be loaded</h1>
+          <h2 className="text-sm font-medium">This file could not be loaded</h2>
           <p className="mt-1 break-words text-muted-foreground">{error}</p>
           <div className="mt-3 flex justify-center gap-2">
             <Button size="sm" onClick={onOpenFile}>Open another file</Button>
@@ -53,6 +53,8 @@ export function App() {
   const viewer = useViewer();
   const ready = useViewerState(state => state.ready);
   const panMode = useViewerState(state => state.panMode);
+  const model = useViewerState(state => state.model);
+  const dirty = useViewerState(state => state.dirty);
   const host = useRef<HTMLDivElement>(null);
   const browse = useRef<(() => void) | null>(null);
   const [sidebar, setSidebar] = useState(true);
@@ -116,6 +118,7 @@ export function App() {
         g: () => viewer.setViewOption("grid", !state.grid),
         z: () => viewer.setShading(NEXT_SHADING[state.shading]),
         n: () => showSidebar(!sidebar),
+        t: () => state.animation.clips.length && viewer.setViewOption("timeline", !state.timeline),
         "?": () => setShortcuts(true),
         delete: () => state.selection.activeId && viewer.deleteWithConfirm(state.selection.activeId),
         escape: () => viewer.selectById(null),
@@ -157,10 +160,11 @@ export function App() {
   }, [viewer]);
 
   return (
-    <div className="flex h-full flex-col">
-      <Header sidebarOpen={sidebar} onToggleSidebar={() => showSidebar(!sidebar)} onCommands={() => setCommands(true)}
+    <div className="flex h-full">
+      {/* First in the DOM so keyboard order matches the old top bar; drawn on the far right. */}
+      <Rail sidebarOpen={sidebar} onToggleSidebar={() => showSidebar(!sidebar)} onCommands={() => setCommands(true)}
         onShortcuts={() => setShortcuts(true)} browseRef={browse} />
-      <div className="relative flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 min-w-0 flex-1">
         <main className="relative min-w-0 flex-1">
           <div ref={host} className={`absolute inset-0 overflow-hidden [&>canvas]:block [&>canvas]:touch-none ${panMode ? "[&>canvas]:cursor-grab [&>canvas]:active:cursor-grabbing" : ""}`} />
           <ToolRail />
@@ -178,6 +182,10 @@ export function App() {
         </main>
         {sidebar && (
           <aside aria-label="Editor panel" className="flex w-80 shrink-0 flex-col border-l bg-card max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10 max-md:w-72">
+            <h1 className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-1 font-medium" title={model?.path || model?.name}>
+              <span className="truncate">{model?.name ?? "No model"}</span>
+              {dirty && <span className="size-2 shrink-0 rounded-full bg-primary" role="status" aria-label="Unsaved edits" />}
+            </h1>
             <Tabs value={tab} onValueChange={showTab} className="min-h-0 flex-1 gap-0">
               <div className="border-b p-2">
                 <TabsList className="w-full">

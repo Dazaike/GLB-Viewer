@@ -1,5 +1,5 @@
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
-import { attempt } from "@/components/Header";
+import { attempt } from "@/components/Rail";
 import { VIEWS } from "@/components/ViewportOverlays";
 import { useViewer, useViewerState } from "@/lib/viewer-context";
 
@@ -35,6 +35,7 @@ export function CommandMenu({ open, onOpenChange, onOpenFile, onPanel, onValidat
     ]],
     ["Animation", [
       { label: state.animation.playing ? "Pause animation" : "Play animation", run: () => viewer.togglePlay(), keys: "Space", disabled: !state.animation.clips.length },
+      ...(state.animation.clips.length ? [{ label: state.timeline ? "Hide animation bar" : "Show animation bar", run: () => viewer.setViewOption("timeline", !state.timeline), keys: "T", words: "timeline" }] : []),
       ...state.animation.clips.map((clip, index) => ({ label: `Play clip ${clip.name}`, run: () => { viewer.selectClip(index); viewer.play(); } })),
     ]],
     ["Panels", [

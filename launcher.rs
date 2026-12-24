@@ -1,5 +1,9 @@
+// A GUI-subsystem program: no console window from Explorer, shortcuts or "Open With".
+// `--console` (or GLB_VIEWER_CONSOLE=1) opens one that mirrors launcher.log.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::env;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -12,6 +16,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const SESSION_IDLE_TIMEOUT: Duration = Duration::from_secs(180);
 const TEST_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+// After the last tab says goodbye: long enough for a reload to ask for the page again.
+const CLOSED_TAB_GRACE: Duration = Duration::from_secs(5);
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+static CONSOLE: AtomicBool = AtomicBool::new(false);
 const MAX_AGENT_COMMAND_BODY: usize = 64 * 1024;
 const MAX_AGENT_RESULT_BODY: usize = 3 * 1024 * 1024;
 const MAX_SETTING_BODY: usize = 64 * 1024;
@@ -31,6 +39,39 @@ struct AgentQueue {
     last_page_poll: Option<Instant>,
 }
 
+/// Which viewer tabs exist, so the server can stop when the last one closes.
+#[derive(Default)]
+struct Presence {
+    tabs: HashSet<String>,
+    closed: HashSet<String>,
+    page_loading: bool,
+    all_closed_at: Option<Instant>,
+}
+
+impl Presence {
+    /// A page was just served; its script has not reported in yet.
+    fn page_served(&mut self) {
+        self.page_loading = true;
+        self.all_closed_at = None;
+    }
+    fn seen(&mut self, tab: &str) {
+        // Writes still in flight from a closing tab must not revive it.
+        if tab.is_empty() || tab.len() > 64 || self.closed.contains(tab) { return; }
+        self.tabs.insert(tab.to_string());
+        self.page_loading = false;
+        self.all_closed_at = None;
+    }
+    fn goodbye(&mut self, tab: &str) {
+        if tab.is_empty() || tab.len() > 64 { return; }
+        self.tabs.remove(tab);
+        self.closed.insert(tab.to_string());
+        if self.tabs.is_empty() && !self.page_loading { self.all_closed_at = Some(Instant::now()); }
+    }
+    fn everyone_left(&self) -> bool {
+        self.all_closed_at.map(|at| at.elapsed() >= CLOSED_TAB_GRACE).unwrap_or(false)
+    }
+}
+
 /// State shared by every request thread.
 struct App {
     root: PathBuf,
@@ -43,6 +84,7 @@ struct App {
     queue: Mutex<AgentQueue>,
     queue_changed: Condvar,
     last_activity: Mutex<Instant>,
+    presence: Mutex<Presence>,
     dialog_open: AtomicBool,
     recent_lock: Mutex<()>,
     temp_counter: AtomicU64,
@@ -67,6 +109,11 @@ fn user_data_dir(root: &Path) -> PathBuf {
 }
 
 fn run() -> io::Result<()> {
+    let arguments: Vec<_> = env::args_os().skip(1).collect();
+    if arguments.iter().any(|argument| argument == "--console") || env::var_os("GLB_VIEWER_CONSOLE").is_some() {
+        open_console();
+    }
+    let model_argument = arguments.iter().find(|argument| *argument != "--console").map(PathBuf::from);
     let executable = env::current_exe()?;
     let root = executable.parent().unwrap_or(Path::new(".")).to_path_buf();
     log_launcher(&root, &format!("Executable: {}", executable.display()));
@@ -74,7 +121,7 @@ fn run() -> io::Result<()> {
     log_launcher(&root, "Launcher started.");
     validate_installation(&root)?;
     let test_mode = env::var_os("GLB_VIEWER_TEST").is_some();
-    let model = match env::args_os().nth(1).map(PathBuf::from) {
+    let model = match model_argument {
         Some(path) => Some(path),
         None if test_mode || !cfg!(windows) => None,
         None => {
@@ -133,6 +180,7 @@ fn run() -> io::Result<()> {
         queue: Mutex::new(AgentQueue::default()),
         queue_changed: Condvar::new(),
         last_activity: Mutex::new(Instant::now()),
+        presence: Mutex::new(Presence::default()),
         dialog_open: AtomicBool::new(false),
         recent_lock: Mutex::new(()),
         temp_counter: AtomicU64::new(0),
@@ -144,7 +192,8 @@ fn run() -> io::Result<()> {
     let session_file = write_agent_session(&app)?;
     prune_dead_sessions(data_dir.join("mcp-sessions"), port);
 
-    println!("Server listening on {base_url}");
+    // Read by the tests and by scripts that pipe our output.
+    let _ = writeln!(io::stdout(), "Server listening on {base_url}");
     log_launcher(&root, &format!("Local HTTP server listening on {base_url}."));
     let route = if model.is_some() { "/viewer.html?open=1" } else { "/viewer.html" };
     log_launcher(&root, &format!("Opening viewer route {route}."));
@@ -167,8 +216,13 @@ fn run() -> io::Result<()> {
             .map(|last| last.elapsed())
             .unwrap_or(idle_timeout);
 
-        if idle_for >= idle_timeout && !app.dialog_open.load(Ordering::SeqCst) {
-            println!("Viewer session inactive; shutting down local server.");
+        let closed = app.presence.lock().map(|presence| presence.everyone_left()).unwrap_or(false);
+        if (closed || idle_for >= idle_timeout) && !app.dialog_open.load(Ordering::SeqCst) {
+            log_launcher(&root, if closed {
+                "Last viewer tab closed; shutting down local server."
+            } else {
+                "Viewer session inactive; shutting down local server."
+            });
             break;
         }
 
@@ -385,6 +439,24 @@ fn log_launcher(root: &Path, message: &str) {
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(base.join("launcher.log")) {
         let _ = writeln!(file, "{:?} {}", SystemTime::now(), message);
     }
+    if CONSOLE.load(Ordering::Relaxed) {
+        let _ = writeln!(io::stdout(), "{message}");
+    }
+}
+
+#[cfg(windows)]
+fn open_console() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AllocConsole() -> i32;
+    }
+    unsafe { AllocConsole(); }
+    CONSOLE.store(true, Ordering::Relaxed);
+}
+
+#[cfg(not(windows))]
+fn open_console() {
+    CONSOLE.store(true, Ordering::Relaxed);
 }
 
 #[cfg(windows)]
@@ -420,7 +492,7 @@ fn start_viewer_bundle_refresh(root: &Path) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
+        command.creation_flags(CREATE_NO_WINDOW);
     }
 
     match command.spawn() {
@@ -553,7 +625,18 @@ fn handle_request(mut stream: TcpStream, app: &App) -> io::Result<()> {
     if host != format!("127.0.0.1:{}", app.port) && host != format!("localhost:{}", app.port) {
         return respond_error(&mut stream, "403 Forbidden", "host_not_allowed");
     }
-    if let Ok(mut last) = app.last_activity.lock() { *last = Instant::now(); }
+    if path != "/__agent/status" {
+        if let Ok(mut last) = app.last_activity.lock() { *last = Instant::now(); }
+    }
+    // Only the page holds the token and sends a tab id.
+    if let Some(tab) = header_value(&request, "x-glb-tab").filter(|_| agent_authorized(&request, app.port, &app.token)) {
+        if let Ok(mut presence) = app.presence.lock() {
+            if path == "/__bye" { presence.goodbye(tab); } else { presence.seen(tab); }
+        }
+        if path == "/__bye" {
+            return write_response(&mut stream, "204 No Content", "text/plain", b"", false);
+        }
+    }
 
     if path.starts_with("/__agent/") {
         return handle_agent_request(&mut stream, method, path, query, &request, app);
@@ -599,6 +682,7 @@ fn handle_request(mut stream: TcpStream, app: &App) -> io::Result<()> {
         return write_response(&mut stream, "404 Not Found", "text/plain", b"Not Found", head_only);
     };
     if is_page {
+        if let Ok(mut presence) = app.presence.lock() { presence.page_served(); }
         bytes = String::from_utf8_lossy(&bytes)
             .replace("__GLB_VIEWER_AGENT_TOKEN_VALUE__", &app.token)
             .replace("__GLB_VIEWER_TEST_AUTO_APPROVE_VALUE__", if app.test_auto_approve { "1" } else { "0" })
@@ -984,12 +1068,19 @@ fn handle_agent_request(
 
 fn collect_native_hardware_profile() -> Result<Vec<u8>, String> {
     let executable = env::var_os("NATIVERELAY_EXE").unwrap_or_else(|| "nativerelay".into());
-    let mut child = Command::new(executable)
+    let mut command = Command::new(executable);
+    command
         .args(["hardware", "--json"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn().map_err(|_| "could_not_start".to_string())?;
+        .stderr(Stdio::null());
+    // A console helper started by a GUI program would otherwise flash a window.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = command.spawn().map_err(|_| "could_not_start".to_string())?;
     let stdout = child.stdout.take().ok_or_else(|| "read_failed".to_string())?;
     // Drain stdout concurrently but retain at most the configured limit plus
     // one byte. This enforces the memory bound while the child is running,

@@ -110,6 +110,7 @@ export class Viewer {
       gizmo: { mode: 'translate', space: 'local', locks: { x: false, y: false, z: false } },
       orbit: { active: false, paused: false, speed: 0.45 },
       dragPose: true,
+      timeline: true,
       watch: false,
       animation: { clips: [], index: -1, playing: false, loop: 'repeat', speed: 1, posable: false },
       tree: [],
@@ -360,6 +361,7 @@ export class Viewer {
       axes: getSetting('view.axes', true),
       shading: getSetting('view.shading', 'material'),
       dragPose: getSetting('view.dragPose', true),
+      timeline: getSetting('view.timeline', true),
       watch: getSetting('view.watch', false),
     });
     this.workspace.setGrid(this.state.grid);
@@ -389,7 +391,7 @@ export class Viewer {
   }
 
   setViewOption(key, value) {
-    if (!['grid', 'axes', 'dragPose', 'watch'].includes(key)) return;
+    if (!['grid', 'axes', 'dragPose', 'timeline', 'watch'].includes(key)) return;
     this.#set({ [key]: Boolean(value) });
     saveSetting('view.' + key, Boolean(value));
     if (key === 'grid') this.workspace.setGrid(value);

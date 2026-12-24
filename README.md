@@ -118,6 +118,8 @@ The built `app/` folder is committed because the installer and the auto-updater 
 
 Tests: `scripts/install-validator.ps1` once, then `npm test` and `npm run test:launcher`.
 
+The launcher runs without a console window and logs to `%LOCALAPPDATA%\GLBViewer\launcher.log`. It stops a few seconds after its last viewer tab closes (after three idle minutes if the browser could not say goodbye). Run `launcher.exe --console`, or set `GLB_VIEWER_CONSOLE=1`, to watch it in a console.
+
 ## Project details
 
 - **Rendering:** Three.js

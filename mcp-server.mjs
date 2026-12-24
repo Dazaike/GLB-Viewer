@@ -235,7 +235,7 @@ async function openModel({ path: file }) {
   if (!stats?.isFile()) throw new Error('No such file: ' + resolved);
   if ((await liveSessions()).length) return callViewer('open_model', { path: resolved });
   if (!fs.existsSync(LAUNCHER)) throw new Error('GLB Viewer is not running. Start it, then call open_model again.');
-  spawn(LAUNCHER, [resolved], { detached: true, stdio: 'ignore' }).unref();
+  spawn(LAUNCHER, [resolved], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   const deadline = Date.now() + 30000;
   while (!(await liveSessions()).length) {
     if (Date.now() >= deadline) throw new Error('GLB Viewer did not start. See %LOCALAPPDATA%\\GLBViewer\\launcher.log.');

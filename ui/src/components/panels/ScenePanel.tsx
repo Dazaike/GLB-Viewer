@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IconButton, Section, SwitchRow } from "@/components/controls";
-import { attempt } from "@/components/Header";
+import { attempt } from "@/components/Rail";
 import { formatBytes, useViewer, useViewerState } from "@/lib/viewer-context";
 import type { Shading, TreeRow } from "@/lib/viewer-types";
 import { LAUNCHED } from "@/engine/settings.js";

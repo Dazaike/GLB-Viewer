@@ -52,6 +52,7 @@ export type ViewerState = {
   gizmo: GizmoState;
   orbit: { active: boolean; paused: boolean; speed: number };
   dragPose: boolean;
+  timeline: boolean;
   watch: boolean;
   animation: { clips: { name: string; duration: number }[]; index: number; playing: boolean; loop: "repeat" | "once"; speed: number; posable: boolean };
   tree: TreeRow[];
@@ -88,7 +89,7 @@ export type Viewer = {
   resolveConfirm(id: number, accepted: boolean): void;
   clearSavedModel(): Promise<void>;
   setTheme(theme: Theme): void;
-  setViewOption(key: "grid" | "axes" | "dragPose" | "watch", value: boolean): void;
+  setViewOption(key: "grid" | "axes" | "dragPose" | "timeline" | "watch", value: boolean): void;
   setShading(mode: Shading): void;
   setLighting(patch: Partial<Lighting>): Lighting;
   resetLighting(): Lighting;

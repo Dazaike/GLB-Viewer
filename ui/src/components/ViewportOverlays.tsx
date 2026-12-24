@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { IconButton } from "@/components/controls";
-import { attempt } from "@/components/Header";
+import { attempt } from "@/components/Rail";
 import { formatBytes, useViewer, useViewerState } from "@/lib/viewer-context";
 
 export const VIEWS = [["front", "Front", "1"], ["right", "Right", "3"], ["top", "Top", "7"], ["back", "Back", ""], ["left", "Left", ""], ["bottom", "Bottom", ""]] as const;
@@ -25,7 +25,7 @@ export function ToolRail() {
   const orbiting = useViewerState(state => state.orbit.active);
   const tools = [["translate", "Move gizmo", "W", Move], ["rotate", "Rotate gizmo", "E", Rotate3d], ["scale", "Scale gizmo", "R", Scaling]] as const;
   return (
-    <div role="toolbar" aria-label="Viewport tools" aria-orientation="vertical" className="glass absolute top-3 left-3 flex flex-col gap-0.5 rounded-lg p-1">
+    <div role="toolbar" aria-label="Viewport tools" aria-orientation="vertical" className="glass absolute top-3 left-3 flex max-h-[calc(100%-6rem)] flex-col gap-0.5 overflow-y-auto rounded-lg p-1">
       {tools.map(([mode, label, key, Icon]) => (
         <IconButton key={mode} side="right" label={label} shortcut={key} active={gizmo.mode === mode} onClick={() => viewer.setGizmo({ mode })}><Icon /></IconButton>
       ))}
@@ -106,7 +106,9 @@ export function Timeline() {
   const viewer = useViewer();
   const animation = useViewerState(state => state.animation);
   const dragPose = useViewerState(state => state.dragPose);
-  if (!animation.clips.length) return null;
+  const shown = useViewerState(state => state.timeline);
+  // Only hidden, never stopped: playback belongs to the engine.
+  if (!animation.clips.length || !shown) return null;
   return (
     <div role="group" aria-label="Animation timeline" className="glass absolute right-3 bottom-8 left-3 mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-xl p-2">
       <IconButton side="top" label={animation.playing ? "Pause" : "Play"} shortcut="Space" className="bg-primary text-primary-foreground hover:bg-primary/85 hover:text-primary-foreground"

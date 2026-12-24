@@ -14,12 +14,21 @@ let writable = false;
 let sending = null;
 let onError = () => {};
 
+// Lets the launcher count open tabs and exit when the last one closes.
+let tabId = crypto.randomUUID();
+
 export function launcherFetch(path, options = {}) {
   return fetch(path, {
     cache: 'no-store',
     ...options,
-    headers: { 'X-GLB-Agent-Token': TOKEN, ...options.headers },
+    headers: { 'X-GLB-Agent-Token': TOKEN, 'X-GLB-Tab': tabId, ...options.headers },
   });
+}
+
+if (LAUNCHED) {
+  window.addEventListener('pagehide', () => { void launcherFetch('/__bye', { method: 'POST', keepalive: true }); });
+  // A page restored from the back/forward cache is a tab again.
+  window.addEventListener('pageshow', event => { if (event.persisted) tabId = crypto.randomUUID(); });
 }
 
 /** Read everything saved so far. Writes stay disabled if this fails. */
